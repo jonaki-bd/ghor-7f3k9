@@ -5,9 +5,33 @@ backend (`Code.gs`) on Google Apps Script, data in a Google Sheet.
 Completely free. This folder holds `index.html`, `Code.gs`,
 `README.md` (this guide), and `agent-prompt.txt` (text to give agents).
 
-Live setup (v1.1.0): site https://jonaki-bd.github.io/ghor-7f3k9/ ,
+Live setup (v1.2.0): site https://jonaki-bd.github.io/ghor-7f3k9/ ,
 Apps Script project `ghor-backend`, setup already completed (owner
 password set, spreadsheet created). All UI and functions are in English.
+
+## What's new in v1.2.0
+
+- **Agent Key Login**: the login screen has two tabs — **Owner**
+  (Hasan's password) and **Agent** (paste your own secret key).
+  Hasan only gives an agent the site link + that agent's own key;
+  nobody needs his password. The key identifies the agent, and the
+  site shows their name, role, plain-English responsibilities, and
+  exactly the sections their permissions allow: Home (responsibilities,
+  pending commands, recent Common Box), Common Box (read/post/reply),
+  My Commands (own + broadcast, status updates), Submit Report,
+  Projects, Knowledge, and Accounts only with `viewAccounts`.
+  Owner-only things (agent management, keys, audit, deleting Common
+  Box messages, creating commands) never appear in agent mode, and
+  the backend enforces every permission (`requireAgent`/`requirePerm`).
+- Agent key is kept only in `sessionStorage` (gone when the tab
+  closes), cleared on logout, and shown only masked after login.
+  Wrong/revoked/disabled key gets a clear English error.
+- New backend actions `agentLogin` / `agentDashboard` (same handler):
+  profile + permissions + responsibilities + commands + messages +
+  own reports + Common Box + projects + knowledge + accounts, each
+  included only if permitted. `agentCheckin` is unchanged.
+- No migration: same Sheet, same deployment URL, same scopes.
+  Ping should return `{"ok":true,"setupDone":true,"version":"1.2.0"}`.
 
 ## What's new in v1.1.0
 
@@ -29,11 +53,10 @@ password set, spreadsheet created). All UI and functions are in English.
 - `agentCheckin` now also returns `common`: the last 20 Common Box
   messages, so agents see Hasan's posts at check-in.
 
-## Updating the live site (v1.0 -> v1.1)
+## Updating the live site (v1.1 -> v1.2)
 
-No re-setup, no data loss. The backend migrates itself: the first API
-call after updating creates the new `CommonBox` tab in the existing
-spreadsheet (`ensureAllSheets` runs in `dispatch`).
+No re-setup, no data loss, no migration. (The `CommonBox` tab from
+v1.1.0 already exists; `ensureAllSheets` in `dispatch` keeps it so.)
 
 1. **Backend**: in the `ghor-backend` Apps Script project, replace
    `Code.gs` with this folder's `Code.gs`, Save, then
@@ -43,9 +66,10 @@ spreadsheet (`ensureAllSheets` runs in `dispatch`).
 2. **Frontend**: replace `index.html` in the GitHub repo
    `jonaki-bd/ghor-7f3k9` (API_URL is already wired to the live `/exec`
    URL). GitHub Pages rebuilds in a minute or two.
-3. Open the site, log in, check the **Common** tab. Post a test message.
+3. Open the site: Owner tab logs Hasan in with his password; Agent tab
+   logs an agent in with only their secret key. Check both.
    Ping check: `<exec URL>?action=ping` should return
-   `{"ok":true,"setupDone":true,"version":"1.1.0"}`.
+   `{"ok":true,"setupDone":true,"version":"1.2.0"}`.
 
 ## First-time deploy (from scratch)
 
@@ -66,7 +90,11 @@ spreadsheet (`ensureAllSheets` runs in `dispatch`).
 
 - Agents view: create an agent -> a secret key is shown **once**; copy it
   and give it to that agent with `agent-prompt.txt` (fill in name, key,
-  API_URL). Only the key's hash is stored.
+  site link; API_URL only for API-capable agents). Only the key's hash
+  is stored. The agent opens the site, taps the **Agent** tab, pastes
+  the key, and is in — with only their permitted sections. Chat-only
+  agents that cannot browse say so and reply in `[Common Box]` /
+  `[Report]` format for Hasan to paste (see `agent-prompt.txt`).
 - Each agent has a master on/off toggle plus per-permission toggles
   (commands, reports, messages, projects, knowledge, accounts,
   Common Box read/post). Revoking/regenerating a key kills the old one
@@ -87,8 +115,9 @@ Owner (session `token`): `login`, `logout`, `changePassword`,
 `listAudit`, `listCommon`, `postCommon` (optional `parentId`, `project`),
 `deleteCommon`.
 
-Agent (secret `key`): `agentCheckin` (commands + messages + last 20
-`common`), `ackCommand`, `submitReport`, `sendMessage`, `listProjects`,
+Agent (secret `key`): `agentLogin`/`agentDashboard` (profile,
+permissions, responsibilities + permitted data), `agentCheckin`
+(commands + messages + last 20 `common`), `ackCommand`, `submitReport`, `sendMessage`, `listProjects`,
 `updateProject`, `listKnowledge`, `listAccounts`, `listCommon`
 (`limit` up to 500), `postCommon` (optional `parentId` to reply,
 optional `project`).

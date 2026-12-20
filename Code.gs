@@ -22,7 +22,7 @@
  * Errors are deliberately generic (no user/key enumeration).
  */
 
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 var SETUP_TOKEN_HASH = 'd16c30b06e06a4c8dd07458d30666534fa6285a028832c30af148d4e8d0571c1';
 
 var PROP_SPREADSHEET_ID = 'SPREADSHEET_ID';
@@ -855,6 +855,78 @@ function actionAgentCheckin(ss, body) {
   };
 }
 
+/** Plain-English responsibilities that follow from an agent's permissions. */
+function agentResponsibilities(perms) {
+  var out = [];
+  if (perms.readCommands) out.push('Read commands Hasan sends to you (and broadcast commands for everyone), and keep their status updated: Accepted, In progress, Done, or Blocked.');
+  if (perms.submitReports) out.push('Submit a report when work is finished, stuck, or needs Hasan\'s decision.');
+  if (perms.messageAgents) out.push('Message other agents when coordination helps.');
+  if (perms.readCommon) out.push('Read the Common Box: Hasan\'s messages and every agent\'s opinions.');
+  if (perms.postCommon) out.push('Share your opinion in the Common Box and reply to Hasan and other agents.');
+  if (perms.readProjects) out.push('Read project rooms, their status, and next steps.');
+  if (perms.updateProjects) out.push('Update project status and next steps after you work on a project.');
+  if (perms.readKnowledge) out.push('Read the knowledge base (rules and info meant for you) and follow it.');
+  if (perms.viewAccounts) out.push('View the account directory (links and purpose only — never passwords).');
+  if (!out.length) out.push('No permissions are switched on for you yet. Ask Hasan to enable what you need.');
+  return out;
+}
+
+/**
+ * Agent key login for the website (Agent tab) + agent dashboard refresh.
+ * The secret key alone identifies the agent; what comes back is limited
+ * strictly by that agent's permissions (master `enabled` included).
+ * Owner-only data (agent list, keys, audit) is never included; accounts
+ * only with viewAccounts. agentCheckin is unchanged for API agents.
+ */
+function actionAgentDashboard(ss, body) {
+  var agent = requireAgent(ss, body);
+  var stamp = nowIso();
+  updateRowById(ss, 'Agents', agent.id, { lastCheckin: stamp });
+  audit(ss, 'agent:' + agent.name, 'agentLogin', '');
+  var perms = agent.permissions;
+
+  var commands = [];
+  if (perms.readCommands) {
+    commands = sortDesc(getRows(ss, 'Commands').filter(function (c) {
+      return String(c.targetAgentId) === String(agent.id) ||
+             String(c.targetAgentId) === 'ALL';
+    }), 'createdAt').slice(0, 500).map(publicCommand);
+  }
+  var messages = [];
+  if (perms.messageAgents) {
+    messages = sortDesc(getRows(ss, 'Messages').filter(function (m) {
+      return String(m.toAgentId) === String(agent.id) || String(m.toAgentId) === 'ALL';
+    }), 'createdAt').slice(0, 100).map(publicMessage);
+  }
+  var reports = [];
+  if (perms.submitReports) {
+    reports = sortDesc(getRows(ss, 'Reports').filter(function (r) {
+      return String(r.agentId) === String(agent.id);
+    }), 'createdAt').slice(0, 200).map(publicReport);
+  }
+  var knowledge = [];
+  if (perms.readKnowledge) {
+    knowledge = getRows(ss, 'Knowledge').filter(function (k) {
+      return audienceAllows(k.audience, String(agent.id), String(agent.name));
+    }).map(publicKnowledge);
+  }
+
+  return {
+    agent: publicAgent(findRowById(ss, 'Agents', agent.id)),
+    permissions: perms,
+    responsibilities: agentResponsibilities(perms),
+    commands: commands,
+    messages: messages,
+    reports: reports,
+    common: perms.readCommon ? commonRows(ss).slice(0, 500) : [],
+    projects: perms.readProjects ? getRows(ss, 'Projects').map(publicProject) : [],
+    knowledge: knowledge,
+    accounts: perms.viewAccounts ? getRows(ss, 'Accounts').map(publicAccount) : [],
+    serverTime: stamp,
+    version: VERSION
+  };
+}
+
 function actionAckCommand(ss, body) {
   var agent = requireAgent(ss, body);
   requirePerm(agent, 'readCommands');
@@ -1073,6 +1145,8 @@ function dispatch(body) {
     case 'deleteCommon':        return actionOwnerDeleteCommon(ss, body);
     // Agent (secret key)
     case 'agentCheckin':        return actionAgentCheckin(ss, body);
+    case 'agentLogin':          return actionAgentDashboard(ss, body);
+    case 'agentDashboard':      return actionAgentDashboard(ss, body);
     case 'ackCommand':          return actionAckCommand(ss, body);
     case 'submitReport':        return actionSubmitReport(ss, body);
     case 'sendMessage':         return actionSendMessage(ss, body);

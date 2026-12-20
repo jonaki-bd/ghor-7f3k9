@@ -256,6 +256,17 @@
     .stack.cols2{grid-template-columns:1fr 1fr}
     .orbit{width:24rem}
   }
+  /* agent key login (v1.2) */
+  .login-tabs{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:0 0 1.1rem}
+  .login-tabs button{border:1.5px solid var(--line);background:var(--card2);border-radius:13px;
+    padding:.65rem .4rem;font-weight:800;min-height:3rem;color:var(--muted)}
+  .login-tabs button.sel{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .login-tabs .tab-sub{display:block;font-size:.78rem;font-weight:700;opacity:.85}
+  .identity-bar{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin:0 0 .9rem;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.55rem .8rem;box-shadow:var(--shadow)}
+  .identity-bar .who{font-weight:800}
+  .resp-list{margin:.2rem 0 0;padding-left:1.3rem;display:grid;gap:.45rem}
+  .perm-off{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -329,13 +340,27 @@
     </div>
     <h1>Command Room</h1>
     <p class="login-sub">Hasan's personal space — every agent, every project, one room.</p>
+    <div class="login-tabs" role="tablist" aria-label="Login type">
+      <button type="button" id="tabOwner" role="tab" aria-selected="true" class="sel">Owner<span class="tab-sub">Hasan's password</span></button>
+      <button type="button" id="tabAgent" role="tab" aria-selected="false">Agent<span class="tab-sub">Your secret key</span></button>
+    </div>
     <div class="err-box hidden" id="loginError"><span class="grow"></span><button type="button" data-close-err="loginError" aria-label="Close">✕</button></div>
     <form id="loginForm">
       <div class="field">
-        <label for="pw">Password</label>
+        <label for="pw">Owner password</label>
         <input id="pw" type="password" autocomplete="current-password" required />
       </div>
-      <button class="btn block" type="submit" id="loginSubmit">Enter</button>
+      <button class="btn block" type="submit" id="loginSubmit">Enter as Owner</button>
+    </form>
+    <form id="agentLoginForm" class="hidden">
+      <div class="field">
+        <label for="agentKey">Your secret key</label>
+        <input id="agentKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"
+          placeholder="cr_…" required />
+      </div>
+      <button class="btn block" type="submit" id="agentLoginSubmit">Enter as Agent</button>
+      <p class="login-note">Agents never need Hasan's password. Paste only the secret key Hasan gave you —
+        your name, responsibilities, and permissions load from that key.</p>
     </form>
     <p class="login-note">Nothing inside is visible without logging in.</p>
   </div>
@@ -350,10 +375,24 @@
     <button class="icon-btn" id="logoutBtn" type="button" aria-label="Log out">⏻</button>
   </header>
 
+  <div class="identity-bar hidden" id="identityBar"></div>
   <div class="err-box hidden" id="appError"><span class="grow"></span><button type="button" data-close-err="appError" aria-label="Close">✕</button></div>
 
   <!-- HOME -->
   <section class="view" id="view-home">
+   <div id="agentHome" class="hidden">
+    <div class="card" style="margin-bottom:.9rem">
+      <p class="sec-label" style="margin-top:0">My responsibilities</p>
+      <p class="muted small" style="margin:.1rem 0 .5rem">These follow from your secret key and the permissions Hasan switched on for you.</p>
+      <ul class="resp-list" id="agentResp"></ul>
+      <div class="chip-row" id="agentPermChips" style="margin-top:.8rem"></div>
+    </div>
+    <p class="sec-label">My pending commands</p>
+    <div class="stack" id="agentHomeCommands"></div>
+    <p class="sec-label">Recent Common Box</p>
+    <div class="stack" id="agentHomeCommon"></div>
+   </div>
+   <div id="ownerHome">
     <div class="orbit-wrap">
       <div class="orbit" id="orbit">
         <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -378,12 +417,13 @@
 
     <p class="sec-label">Agents</p>
     <div class="stack" id="homeAgents"></div>
+   </div>
   </section>
 
   <!-- COMMON BOX -->
   <section class="view" id="view-common">
-    <div class="note" style="margin-bottom:.9rem"><b>Common Box</b> — one shared room. You post here, every agent sees it, anyone can share an opinion and reply. <span class="live-dot" aria-hidden="true"></span> <span id="commonLive">Live · updates every 20 seconds</span></div>
-    <div class="card" style="margin-bottom:.9rem">
+    <div class="note" id="commonNote" style="margin-bottom:.9rem"><b>Common Box</b> — one shared room. You post here, every agent sees it, anyone can share an opinion and reply. <span class="live-dot" aria-hidden="true"></span> <span id="commonLive">Live · updates every 20 seconds</span></div>
+    <div class="card" id="commonPostCard" style="margin-bottom:.9rem">
       <p class="sec-label" style="margin-top:0">Post to everyone</p>
       <form id="commonForm">
         <div class="field">
@@ -411,7 +451,7 @@
 
   <!-- COMMANDS -->
   <section class="view" id="view-commands">
-    <div class="card">
+    <div class="card" id="cmdFormCard">
       <p class="sec-label" style="margin-top:0">New command</p>
       <form id="cmdForm">
         <div class="field">
@@ -444,8 +484,8 @@
       </form>
     </div>
 
-    <p class="sec-label">Command list</p>
-    <div class="filters">
+    <p class="sec-label" id="cmdListTitle">Command list</p>
+    <div class="filters" id="cmdFilters">
       <div class="field"><label for="cmdFilterAgent">Agents</label><select id="cmdFilterAgent"></select></div>
       <div class="field"><label for="cmdFilterStatus">Status</label><select id="cmdFilterStatus"></select></div>
     </div>
@@ -454,7 +494,27 @@
 
   <!-- REPORTS -->
   <section class="view" id="view-reports">
-    <div class="filters three">
+    <div class="card hidden" id="agentReportCard" style="margin-bottom:.9rem">
+      <p class="sec-label" style="margin-top:0">Submit a report</p>
+      <form id="agentReportForm">
+        <div class="form-grid two">
+          <div class="field"><label for="repProject">Project</label>
+            <select id="repProject"></select></div>
+          <div class="field"><label for="repType">Type</label>
+            <select id="repType">
+              <option>Progress</option><option>Problem</option>
+              <option>Decision needed</option><option>Message</option>
+            </select></div>
+        </div>
+        <div class="field"><label for="repBody">What happened / what you did</label>
+          <textarea id="repBody" required placeholder="Result, problem, or decision you need from Hasan"></textarea></div>
+        <div class="field"><label for="repLink">Link (optional)</label>
+          <input id="repLink" type="url" inputmode="url" placeholder="https://…" /></div>
+        <button class="btn block" type="submit" id="repSubmit">Submit report</button>
+      </form>
+      <p class="sec-label">My reports</p>
+    </div>
+    <div class="filters three" id="repFilters">
       <div class="field"><label for="repFilterAgent">Agents</label><select id="repFilterAgent"></select></div>
       <div class="field"><label for="repFilterProject">Projects</label><select id="repFilterProject"></select></div>
       <div class="field"><label for="repFilterType">Type</label><select id="repFilterType"></select></div>
@@ -464,7 +524,7 @@
 
   <!-- PROJECTS -->
   <section class="view" id="view-projects">
-    <div class="card" style="margin-bottom:.9rem">
+    <div class="card" id="projectFormCard" style="margin-bottom:.9rem">
       <p class="sec-label" style="margin-top:0" id="projectFormTitle">Add a new project</p>
       <form id="projectForm">
         <input type="hidden" id="projectId" />
@@ -492,7 +552,7 @@
   <!-- ACCOUNTS -->
   <section class="view" id="view-accounts">
     <div class="note" style="margin-bottom:.9rem"><b>No passwords are stored here.</b> Only what each account is for, plus a one-click link. Real login happens on that service's own page.</div>
-    <div class="card" style="margin-bottom:.9rem">
+    <div class="card" id="accountFormCard" style="margin-bottom:.9rem">
       <p class="sec-label" style="margin-top:0" id="accountFormTitle">Add a new account</p>
       <form id="accountForm">
         <input type="hidden" id="accountId" />
@@ -538,7 +598,7 @@
 
   <!-- KNOWLEDGE -->
   <section class="view" id="view-knowledge">
-    <div class="card" style="margin-bottom:.9rem">
+    <div class="card" id="kbFormCard" style="margin-bottom:.9rem">
       <p class="sec-label" style="margin-top:0" id="kbFormTitle">Add new knowledge</p>
       <form id="kbForm">
         <input type="hidden" id="kbId" />
@@ -567,11 +627,11 @@
 <!-- bottom nav -->
 <nav class="bottom hidden" id="bottomNav" aria-label="Main navigation">
   <div class="inner">
-    <button type="button" data-view="home"><span class="ic">◎</span>Home</button>
-    <button type="button" data-view="common"><span class="ic">💬</span>Common<span class="nav-badge hidden" id="commonBadge"></span></button>
-    <button type="button" data-view="commands"><span class="ic">⌘</span>Commands</button>
-    <button type="button" data-view="reports"><span class="ic">☰</span>Reports</button>
-    <button type="button" data-view="more"><span class="ic">•••</span>More</button>
+    <button type="button" data-view="home"><span class="ic">◎</span><span class="nav-label">Home</span></button>
+    <button type="button" data-view="common"><span class="ic">💬</span><span class="nav-label">Common</span><span class="nav-badge hidden" id="commonBadge"></span></button>
+    <button type="button" data-view="commands"><span class="ic">⌘</span><span class="nav-label">Commands</span></button>
+    <button type="button" data-view="reports"><span class="ic">☰</span><span class="nav-label">Reports</span></button>
+    <button type="button" data-view="more"><span class="ic">•••</span><span class="nav-label">More</span></button>
   </div>
 </nav>
 
@@ -622,12 +682,37 @@ function store0(){ try{ return window.localStorage.getItem("ps-common-seen") || 
 var shownKeys = {}; /* agentId -> key, session only, shown once */
 var cmdPriority = "Normal";
 var currentView = "home";
+/* v1.2 agent key login: mode "owner" (password token) or "agent" (secret key).
+   The agent key lives ONLY in sessionStorage — gone when the tab closes,
+   cleared on logout, never shown in full after login. */
+var mode = "owner";
+var agentKey = null;
+var agentProfile = null;   /* {id,name,role,enabled,permissions,...} */
+var agentPerms = {};
+var agentResp = [];
+var loginTab = "owner";
+function isAgent(){ return mode === "agent"; }
+function can(perm){ return !isAgent() || !!agentPerms[perm]; }
+function authPayload(extra){
+  var p = isAgent() ? {key: agentKey} : {token: token};
+  if(extra) for(var k in extra) p[k] = extra[k];
+  return p;
+}
+function maskedKey(){
+  if(!agentKey) return "";
+  return "cr_••••" + agentKey.slice(-4);
+}
 
 /* ================= storage (localStorage may throw) ================= */
 var store = {
   get: function(k){ try{ return window.localStorage.getItem(k); }catch(e){ return null; } },
   set: function(k,v){ try{ window.localStorage.setItem(k,v); }catch(e){} },
   del: function(k){ try{ window.localStorage.removeItem(k); }catch(e){} }
+};
+var sstore = { /* sessionStorage only — for the agent secret key */
+  get: function(k){ try{ return window.sessionStorage.getItem(k); }catch(e){ return null; } },
+  set: function(k,v){ try{ window.sessionStorage.setItem(k,v); }catch(e){} },
+  del: function(k){ try{ window.sessionStorage.removeItem(k); }catch(e){} }
 };
 
 /* ================= helpers ================= */
@@ -788,6 +873,7 @@ function isAuthError(e){
   if(e.status === 401 || e.status === 403) return true;
   var m = String(e.message || "").toLowerCase();
   return m.indexOf("unauthorized") > -1 || m.indexOf("invalid token") > -1 ||
+         m.indexOf("invalid credentials") > -1 ||
          m.indexOf("token") > -1 && (m.indexOf("expired") > -1 || m.indexOf("invalid") > -1) ||
          m.indexOf("login") > -1 && m.indexOf("again") > -1;
 }
@@ -808,13 +894,31 @@ function showApp(){
   $("#bottomNav").classList.remove("hidden");
   $("#themeBtnAuth").classList.add("hidden");
 }
+function setLoginMode(tab){
+  loginTab = tab === "agent" ? "agent" : "owner";
+  $("#tabOwner").classList.toggle("sel", loginTab === "owner");
+  $("#tabAgent").classList.toggle("sel", loginTab === "agent");
+  $("#tabOwner").setAttribute("aria-selected", loginTab === "owner" ? "true" : "false");
+  $("#tabAgent").setAttribute("aria-selected", loginTab === "agent" ? "true" : "false");
+  $("#loginForm").classList.toggle("hidden", loginTab !== "owner");
+  $("#agentLoginForm").classList.toggle("hidden", loginTab !== "agent");
+  hideErr("loginError");
+}
+$("#tabOwner").addEventListener("click", function(){ setLoginMode("owner"); });
+$("#tabAgent").addEventListener("click", function(){ setLoginMode("agent"); });
 function goLogin(msg){
   stopCommonPolling();
+  var wasAgent = isAgent();
   token = null;
+  agentKey = null; agentProfile = null; agentPerms = {}; agentResp = [];
+  mode = "owner";
   store.del("ps-token");
+  sstore.del("ps-agent-key"); sstore.del("ps-mode");
   shownKeys = {};
   $("#pw").value = "";
+  $("#agentKey").value = "";
   hideErr("loginError");
+  setLoginMode(wasAgent ? "agent" : loginTab);
   showScreen("screen-login");
   if(msg) showErr("loginError", msg);
 }
@@ -834,9 +938,26 @@ function normalizeDashboard(d){
   out.reports.forEach(function(r){ r.type = normEnum(r.type); });
   return out;
 }
+function applyAgentDashboard(d){
+  d = d || {};
+  agentProfile = d.agent || agentProfile;
+  agentPerms = d.permissions || (agentProfile && agentProfile.permissions) || {};
+  agentResp = Array.isArray(d.responsibilities) ? d.responsibilities : agentResp;
+  var norm = normalizeDashboard(d);
+  norm.agents = agentProfile ? [agentProfile] : [];
+  data = norm;
+}
 function loadDashboard(){
+  if(isAgent()){
+    return api("agentDashboard", {key: agentKey}).then(function(d){
+      applyAgentDashboard(d);
+      applyModeUI();
+      renderAll();
+    });
+  }
   return api("dashboard", {token: token}).then(function(d){
     data = normalizeDashboard(d);
+    applyModeUI();
     renderAll();
   });
 }
@@ -847,7 +968,7 @@ function refresh(msg){
     if(msg) toast(msg);
   }, function(e){
     setBusy(false);
-    if(isAuthError(e)){ goLogin("Your session expired — please log in again."); return; }
+    if(isAuthError(e)){ goLogin(isAgent() ? "Your agent key was not accepted anymore — it may be revoked or switched off. Ask Hasan." : "Your session expired — please log in again."); return; }
     showErr("appError", e.message);
     toast(e.message);
   });
@@ -864,15 +985,96 @@ function mutate(promise, successMsg){
     });
   }, function(e){
     setBusy(false);
-    if(isAuthError(e)){ goLogin("Your session expired — please log in again."); return null; }
+    if(isAuthError(e)){ goLogin(isAgent() ? "Your agent key was not accepted anymore — it may be revoked or switched off. Ask Hasan." : "Your session expired — please log in again."); return null; }
     showErr("appError", e.message);
     toast(e.message);
     return null;
   });
 }
 
+/* ================= mode UI (owner vs agent) ================= */
+function allowedViews(){
+  if(!isAgent()) return ["home","common","commands","reports","projects","accounts","agents","knowledge"];
+  var v = ["home"];
+  if(can("readCommon")) v.push("common");
+  if(can("readCommands")) v.push("commands");
+  if(can("submitReports")) v.push("reports");
+  if(can("readProjects")) v.push("projects");
+  if(can("viewAccounts")) v.push("accounts");
+  if(can("readKnowledge")) v.push("knowledge");
+  return v;
+}
+function applyModeUI(){
+  var agent = isAgent();
+  /* identity bar */
+  var bar = $("#identityBar");
+  if(agent && agentProfile){
+    bar.innerHTML = '<span class="avatar" style="width:2.4rem;height:2.4rem">' +
+      esc(String(agentProfile.name || "?").charAt(0)) + '</span>' +
+      '<span class="who">' + esc(agentProfile.name || "Agent") + '</span>' +
+      '<span class="badge agent">Agent</span>' +
+      (agentProfile.role ? '<span class="chip">' + esc(agentProfile.role) + '</span>' : '') +
+      '<span class="muted small">Key ' + esc(maskedKey()) + '</span>';
+    bar.classList.remove("hidden");
+  } else if(agent){
+    bar.classList.add("hidden");
+  } else {
+    bar.innerHTML = '<span class="who">Hasan</span><span class="badge owner">Owner</span>';
+    bar.classList.remove("hidden");
+  }
+  /* home sections */
+  $("#agentHome").classList.toggle("hidden", !agent);
+  $("#ownerHome").classList.toggle("hidden", agent);
+  /* owner-only forms / cards */
+  $("#cmdFormCard").classList.toggle("hidden", agent);
+  $("#cmdFilters").classList.toggle("hidden", agent);
+  $("#cmdListTitle").textContent = agent ? "My commands (mine + broadcast)" : "Command list";
+  $("#repFilters").classList.toggle("hidden", agent);
+  $("#agentReportCard").classList.toggle("hidden", !agent);
+  $("#commonPostCard").classList.toggle("hidden", agent && !can("postCommon"));
+  $("#commonNote").innerHTML = agent
+    ? '<b>Common Box</b> — Hasan posts here, every agent sees it. Share your opinion and reply. ' +
+      '<span class="live-dot" aria-hidden="true"></span> <span id="commonLive">Live · updates every 20 seconds</span>'
+    : '<b>Common Box</b> — one shared room. You post here, every agent sees it, anyone can share an opinion and reply. ' +
+      '<span class="live-dot" aria-hidden="true"></span> <span id="commonLive">Live · updates every 20 seconds</span>';
+  $("#projectFormCard").classList.toggle("hidden", agent && !can("updateProjects"));
+  if(agent){
+    $("#projectFormTitle").textContent = "Update a project";
+    $("#projectSubmit").textContent = "Save project update";
+  }
+  $("#accountFormCard").classList.toggle("hidden", agent);
+  $("#kbFormCard").classList.toggle("hidden", agent);
+  /* bottom nav visibility + labels */
+  var show = {home:true, common:can("readCommon"), commands:can("readCommands"),
+    reports: agent ? can("submitReports") : true, more:true};
+  var labels = agent
+    ? {home:"Home", common:"Common", commands:"My Commands", reports:"Report", more:"More"}
+    : {home:"Home", common:"Common", commands:"Commands", reports:"Reports", more:"More"};
+  var visible = 0;
+  document.querySelectorAll("nav.bottom button").forEach(function(b){
+    var v = b.getAttribute("data-view");
+    var on = !!show[v];
+    b.classList.toggle("hidden", !on);
+    if(on) visible++;
+    var lab = b.querySelector(".nav-label");
+    if(lab) lab.textContent = labels[v] || v;
+  });
+  var inner = document.querySelector("nav.bottom .inner");
+  if(inner) inner.style.gridTemplateColumns = "repeat(" + Math.max(visible,1) + ",1fr)";
+  /* more sheet */
+  document.querySelectorAll(".sheet-item").forEach(function(b){
+    var v = b.getAttribute("data-view");
+    var on = allowedViews().indexOf(v) > -1;
+    b.classList.toggle("hidden", !on);
+  });
+  TITLES.commands = agent ? "My Commands" : "Commands";
+  TITLES.reports = agent ? "Submit Report" : "Reports";
+  if(allowedViews().indexOf(currentView) === -1) currentView = "home";
+}
+
 /* ================= navigation ================= */
 function switchView(v){
+  if(allowedViews().indexOf(v) === -1) v = "home";
   currentView = v;
   document.querySelectorAll(".view").forEach(function(el){ el.classList.remove("active"); });
   $("#view-" + v).classList.add("active");
@@ -902,8 +1104,8 @@ document.querySelectorAll("[data-close-err]").forEach(function(b){
 });
 $("#refreshBtn").addEventListener("click", function(){ refresh("Data updated"); });
 $("#logoutBtn").addEventListener("click", function(){
-  var t = token;
-  goLogin();
+  var t = isAgent() ? null : token;
+  goLogin(); /* clears owner token AND agent key from sessionStorage */
   toast("Logged out");
   if(t) api("logout", {token: t}).catch(function(){});
 });
@@ -933,6 +1135,7 @@ function fillAllSelects(){
     [{value: "ALL", label: "Everyone at once (broadcast)"}].concat(agentOptions()));
   fillSelect($("#cmdProject"), projectNameOptions());
   fillSelect($("#commonProject"), [{value:"",label:"No project tag"}].concat(projectNameOptions()));
+  fillSelect($("#repProject"), [{value:"",label:"No project"}].concat(projectNameOptions()));
   var commonProjects = [];
   data.common.forEach(function(m){ if(m.project && commonProjects.indexOf(m.project) === -1) commonProjects.push(m.project); });
   data.projects.forEach(function(pr){ if(pr.name && commonProjects.indexOf(pr.name) === -1) commonProjects.push(pr.name); });
@@ -1056,6 +1259,57 @@ function openAgent(id){
   }
 }
 
+/* ================= agent home ================= */
+var RESP_TEXT = {
+  readCommands:"Read commands Hasan sends to you (and broadcast commands), and keep their status updated.",
+  submitReports:"Submit a report when work is finished, stuck, or needs Hasan's decision.",
+  messageAgents:"Message other agents when coordination helps.",
+  readCommon:"Read the Common Box: Hasan's messages and every agent's opinions.",
+  postCommon:"Share your opinion in the Common Box and reply to Hasan and other agents.",
+  readProjects:"Read project rooms, their status, and next steps.",
+  updateProjects:"Update project status and next steps after you work on a project.",
+  readKnowledge:"Read the knowledge base meant for you and follow it.",
+  viewAccounts:"View the account directory (links and purpose only — never passwords)."
+};
+function renderAgentHome(){
+  if(!isAgent()) return;
+  var resp = agentResp.length ? agentResp
+    : PERMS.filter(function(p){ return agentPerms[p[0]]; }).map(function(p){ return RESP_TEXT[p[0]]; });
+  $("#agentResp").innerHTML = resp.length
+    ? resp.map(function(r){ return "<li>" + esc(r) + "</li>"; }).join("")
+    : '<li class="perm-off">No permissions are switched on for you yet. Ask Hasan to enable what you need.</li>';
+  $("#agentPermChips").innerHTML = PERMS.map(function(p){
+    return '<span class="chip ' + (agentPerms[p[0]] ? "on" : "") + '">' +
+      (agentPerms[p[0]] ? "✓ " : "✕ ") + esc(p[1]) + "</span>";
+  }).join("");
+  var pending = data.commands.filter(function(c){ return c.status !== "Done"; })
+    .sort(function(a,b){ var da=parseDate(a.createdAt), db=parseDate(b.createdAt); return (da?da.getTime():0)-(db?db.getTime():0); });
+  $("#agentHomeCommands").innerHTML = !can("readCommands")
+    ? emptyHtml("Reading commands is switched off for you. Ask Hasan if you need it.")
+    : pending.length ? pending.slice(0, 6).map(function(c){
+        return '<div class="card"><div class="title-line" style="font-size:1rem">' +
+          esc(c.title || c.body) + "</div>" +
+          '<div class="chip-row" style="margin-top:.5rem">' + statusChip(c.status) +
+          (c.targetAgentId === "ALL" ? '<span class="chip">Broadcast</span>' : '<span class="chip">For you</span>') +
+          (c.project ? '<span class="chip">▦ ' + esc(c.project) + "</span>" : "") +
+          (c.priority === "Urgent" ? '<span class="chip bad">Urgent</span>' : "") +
+          '<span class="chip">' + esc(fmtDate(c.createdAt)) + "</span></div></div>";
+      }).join("")
+    : emptyHtml("No pending commands. You are all clear — check the Common Box.");
+  var recent = data.common.filter(function(m){ return !m.deleted; }).slice(0, 5);
+  $("#agentHomeCommon").innerHTML = !can("readCommon")
+    ? emptyHtml("Reading the Common Box is switched off for you. Ask Hasan if you need it.")
+    : recent.length ? recent.map(function(m){
+        return '<div class="card activity-item"><span class="activity-ic" aria-hidden="true">💬</span>' +
+          '<span class="grow"><span class="title-line" style="font-size:.98rem">' + esc(m.authorName) +
+          ' <span class="badge ' + (m.authorType === "owner" ? "owner" : "agent") + '">' +
+          (m.authorType === "owner" ? "Owner" : "Agent") + '</span></span>' +
+          '<span class="prewrap" style="display:block">' + esc(String(m.body || "").slice(0, 220)) + "</span>" +
+          '<span class="muted small">' + esc(fmtDate(m.createdAt)) + "</span></span></div>";
+      }).join("")
+    : emptyHtml("The Common Box is empty for now.");
+}
+
 /* ================= common box ================= */
 var commonPollTimer = null, knownCommonIds = {};
 function markCommonSeen(){
@@ -1071,7 +1325,8 @@ function updateCommonBadge(){
   var n = 0;
   for(var i=0;i<data.common.length;i++){
     if(String(data.common[i].id) === String(lastSeenCommonId)) break;
-    if(!data.common[i].deleted && data.common[i].authorType !== "owner") n++;
+    var mine = isAgent() ? String(data.common[i].authorId) === String(agentProfile && agentProfile.id) : data.common[i].authorType === "owner";
+    if(!data.common[i].deleted && !mine) n++;
   }
   badge.textContent = n > 9 ? "9+" : String(n);
   badge.classList.toggle("hidden", n === 0 || currentView === "common");
@@ -1091,9 +1346,9 @@ function commonMsgHtml(m, depth){
   var body = m.deleted ? '<p class="msg-body muted"><i>Message deleted</i></p>'
     : '<p class="msg-body">' + esc(m.body) + '</p>';
   var actions = '<div class="btn-row" style="margin-top:.4rem">' +
-    (depth < 4 && !m.deleted ? '<button type="button" class="btn ghost small" data-reply="' + esc(m.id) + '">↩ Reply</button>' : '') +
+    (depth < 4 && !m.deleted && can("postCommon") ? '<button type="button" class="btn ghost small" data-reply="' + esc(m.id) + '">↩ Reply</button>' : '') +
     '<span class="muted small">' + kids.length + (kids.length === 1 ? " reply" : " replies") + '</span>' +
-    (!m.deleted ? '<button type="button" class="btn danger small" data-del-common="' + esc(m.id) + '">Delete</button>' : '') + '</div>' +
+    (!m.deleted && !isAgent() ? '<button type="button" class="btn danger small" data-del-common="' + esc(m.id) + '">Delete</button>' : '') + '</div>' +
     '<div class="reply-box hidden" id="reply-' + esc(m.id) + '">' +
     '<textarea id="reply-text-' + esc(m.id) + '" placeholder="Write a reply…" aria-label="Reply"></textarea>' +
     '<div class="btn-row" style="margin-top:0"><button type="button" class="btn small" data-send-reply="' + esc(m.id) + '">Send reply</button>' +
@@ -1103,6 +1358,10 @@ function commonMsgHtml(m, depth){
     head + body + actions + kidsHtml + '</article>';
 }
 function renderCommon(){
+  if(isAgent() && !can("readCommon")){
+    $("#commonList").innerHTML = emptyHtml("Reading the Common Box is switched off for you. Ask Hasan if you need it.");
+    return;
+  }
   var q = $("#commonSearch").value.trim().toLowerCase();
   var fp = $("#commonFilterProject").value || "ALL";
   var fa = $("#commonFilterAuthor").value || "ALL";
@@ -1138,7 +1397,7 @@ function renderCommon(){
       var id = b.getAttribute("data-send-reply");
       var text = document.getElementById("reply-text-" + id).value.trim();
       if(!text){ toast("Write a reply first"); return; }
-      mutate(api("postCommon", {token: token, parentId: id, body: text}), "Reply posted").then(function(r){
+      mutate(api("postCommon", authPayload({parentId: id, body: text})), "Reply posted").then(function(r){
         if(r !== null) markCommonSeen();
       });
     });
@@ -1152,12 +1411,12 @@ function renderCommon(){
   updateCommonBadge();
 }
 function pollCommon(manual){
-  if(!token) return Promise.resolve();
-  return api("listCommon", {token: token}).then(function(d){
+  if(isAgent() ? (!agentKey || !can("readCommon")) : !token) return Promise.resolve();
+  return api("listCommon", authPayload()).then(function(d){
     var before = data.common.length ? data.common[0].id : "";
     data.common = (d && d.common) || [];
     fillAllSelects();
-    renderCommon(); renderSummary(); renderActivity();
+    renderCommon(); if(isAgent()) renderAgentHome(); else { renderSummary(); renderActivity(); }
     var after = data.common.length ? data.common[0].id : "";
     if(after && after !== before && currentView === "common"){
       $("#commonNew").textContent = "New messages arrived just now";
@@ -1166,14 +1425,14 @@ function pollCommon(manual){
       $("#commonNew").textContent = "Up to date · " + fmtDate(new Date().toISOString());
     }
   }, function(e){
-    if(isAuthError(e)){ goLogin("Your session expired — please log in again."); }
+    if(isAuthError(e)){ goLogin(isAgent() ? "Your agent key was not accepted anymore — it may be revoked or switched off. Ask Hasan." : "Your session expired — please log in again."); }
     else if(manual) toast(e.message);
   });
 }
 function startCommonPolling(){
   stopCommonPolling();
   commonPollTimer = setInterval(function(){
-    if(document.hidden || !token) return;
+    if(document.hidden || (isAgent() ? !agentKey : !token)) return;
     if(currentView === "common") pollCommon(false);
     else pollCommon(false);
   }, 20000);
@@ -1183,7 +1442,7 @@ $("#commonForm").addEventListener("submit", function(e){
   e.preventDefault();
   var text = $("#commonText").value.trim();
   if(!text){ toast("Write a message first"); $("#commonText").focus(); return; }
-  mutate(api("postCommon", {token: token, body: text, project: $("#commonProject").value || ""}),
+  mutate(api("postCommon", authPayload({body: text, project: $("#commonProject").value || ""})),
     "Posted to Common Box").then(function(r){
       if(r !== null){ $("#commonText").value = ""; markCommonSeen(); }
     });
@@ -1195,8 +1454,12 @@ $("#commonFilterAuthor").addEventListener("change", renderCommon);
 
 /* ================= commands ================= */
 function renderCommands(){
-  var fa = $("#cmdFilterAgent").value || "ALL";
-  var fs = $("#cmdFilterStatus").value || "ALL";
+  if(isAgent() && !can("readCommands")){
+    $("#cmdList").innerHTML = emptyHtml("Reading commands is switched off for you. Ask Hasan if you need it.");
+    return;
+  }
+  var fa = isAgent() ? "ALL" : ($("#cmdFilterAgent").value || "ALL");
+  var fs = isAgent() ? "ALL" : ($("#cmdFilterStatus").value || "ALL");
   var list = data.commands.filter(function(c){
     var targetOk = fa === "ALL" || String(c.targetAgentId) === fa || c.targetAgentId === "ALL";
     var statusOk = fs === "ALL" || c.status === fs;
@@ -1206,7 +1469,7 @@ function renderCommands(){
     return (db ? db.getTime() : 0) - (da ? da.getTime() : 0);
   });
   if(!data.commands.length){
-    $("#cmdList").innerHTML = emptyHtml("No commands yet. Send the first one from the form above.");
+    $("#cmdList").innerHTML = emptyHtml(isAgent() ? "No commands for you yet. Hasan's commands will appear here." : "No commands yet. Send the first one from the form above.");
     return;
   }
   if(!list.length){
@@ -1214,7 +1477,7 @@ function renderCommands(){
     return;
   }
   $("#cmdList").innerHTML = list.map(function(c){
-    var who = c.targetAgentId === "ALL" ? "Everyone (broadcast)" : agentName(c.targetAgentId);
+    var who = c.targetAgentId === "ALL" ? "Everyone (broadcast)" : (isAgent() ? "For you" : agentName(c.targetAgentId));
     var title = c.title ? c.title : c.body;
     var statuses = STATUSES.slice();
     if(c.status && statuses.indexOf(c.status) === -1) statuses.push(c.status);
@@ -1230,7 +1493,7 @@ function renderCommands(){
       (c.priority === "Urgent" ? '<span class="chip bad">Urgent</span>'
         : '<span class="chip">' + esc(c.priority || "Normal") + "</span>") +
       '<span class="chip">' + esc(fmtDate(c.createdAt)) + "</span></div>" +
-      '<div class="status-row"><label for="cmd-status-' + esc(c.id) + '">Change status</label>' +
+      '<div class="status-row"><label for="cmd-status-' + esc(c.id) + '">' + (isAgent() ? "Update my status" : "Change status") + '</label>' +
       '<select id="cmd-status-' + esc(c.id) + '" data-cmd-status="' + esc(c.id) + '">' + opts + "</select></div>" +
       "</div>";
   }).join("");
@@ -1238,8 +1501,13 @@ function renderCommands(){
     sel.addEventListener("change", function(){
       var id = sel.getAttribute("data-cmd-status");
       var status = sel.value;
-      mutate(api("updateCommandStatus", {token: token, id: id, status: status}),
-        "Status now: " + status);
+      if(isAgent()){
+        mutate(api("ackCommand", {key: agentKey, id: id, status: status}),
+          "Status now: " + status);
+      } else {
+        mutate(api("updateCommandStatus", {token: token, id: id, status: status}),
+          "Status now: " + status);
+      }
     });
   });
 }
@@ -1290,9 +1558,9 @@ function timelineItems(){
   });
 }
 function renderReports(){
-  var fa = $("#repFilterAgent").value || "ALL";
-  var fp = $("#repFilterProject").value || "ALL";
-  var ft = $("#repFilterType").value || "ALL";
+  var fa = isAgent() ? "ALL" : ($("#repFilterAgent").value || "ALL");
+  var fp = isAgent() ? "ALL" : ($("#repFilterProject").value || "ALL");
+  var ft = isAgent() ? "ALL" : ($("#repFilterType").value || "ALL");
   var all = timelineItems();
   var list = all.filter(function(r){
     return (fa === "ALL" || String(r.agentId) === fa) &&
@@ -1300,7 +1568,7 @@ function renderReports(){
            (ft === "ALL" || r.type === ft);
   });
   if(!all.length){
-    $("#repList").innerHTML = emptyHtml("No reports or messages yet. They will appear here when agents check in and submit reports.");
+    $("#repList").innerHTML = emptyHtml(isAgent() ? "You have not submitted a report yet. Use the form above." : "No reports or messages yet. They will appear here when agents check in and submit reports.");
     return;
   }
   if(!list.length){
@@ -1308,7 +1576,8 @@ function renderReports(){
     return;
   }
   $("#repList").innerHTML = list.map(function(r){
-    var who = r.toAgentId
+    var who = isAgent() && !r.toAgentId ? "You"
+      : r.toAgentId
       ? esc(agentName(r.agentId)) + " → " + esc(agentName(r.toAgentId))
       : esc(agentName(r.agentId));
     return '<div class="tl-item"><div class="card">' +
@@ -1323,6 +1592,17 @@ function renderReports(){
 ["repFilterAgent","repFilterProject","repFilterType"].forEach(function(id){
   document.getElementById(id).addEventListener("change", renderReports);
 });
+$("#agentReportForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  if(!isAgent()) return;
+  var body = $("#repBody").value.trim();
+  if(!body){ toast("Write the report first"); $("#repBody").focus(); return; }
+  mutate(api("submitReport", {key: agentKey, project: $("#repProject").value || "",
+    type: $("#repType").value, body: body, link: $("#repLink").value.trim()}),
+    "Report submitted to Hasan").then(function(r){
+      if(r !== null){ $("#repBody").value = ""; $("#repLink").value = ""; }
+    });
+});
 
 /* ================= projects ================= */
 function resetProjectForm(){
@@ -1333,8 +1613,12 @@ function resetProjectForm(){
   $("#projectCancel").classList.add("hidden");
 }
 function renderProjects(){
+  if(isAgent() && !can("readProjects")){
+    $("#projectList").innerHTML = emptyHtml("Reading projects is switched off for you. Ask Hasan if you need it.");
+    return;
+  }
   if(!data.projects.length){
-    $("#projectList").innerHTML = emptyHtml("No projects yet. Add the first one from the form above.");
+    $("#projectList").innerHTML = emptyHtml(isAgent() ? "No projects yet." : "No projects yet. Add the first one from the form above.");
     return;
   }
   $("#projectList").innerHTML = data.projects.map(function(p){
@@ -1344,10 +1628,12 @@ function renderProjects(){
       (p.nextStep ? '<p class="prewrap" style="margin:.2rem 0"><b>Next step:</b> ' + esc(p.nextStep) + "</p>" : "") +
       (p.link ? '<p style="margin:.35rem 0">' + linkHtml(p.link, "Open project link ↗") + "</p>" : "") +
       (p.updatedAt ? '<p class="muted small" style="margin:.2rem 0">Updated: ' + esc(fmtDate(p.updatedAt)) + "</p>" : "") +
-      '<div class="btn-row">' +
-      '<button type="button" class="btn ghost small" data-edit-project="' + esc(p.id) + '">Edit</button>' +
-      '<button type="button" class="btn danger small" data-del-project="' + esc(p.id) + '">Delete</button>' +
-      "</div></div>";
+      (isAgent()
+        ? (can("updateProjects") ? '<div class="btn-row"><button type="button" class="btn ghost small" data-edit-project="' + esc(p.id) + '">Update</button></div>' : '')
+        : '<div class="btn-row">' +
+          '<button type="button" class="btn ghost small" data-edit-project="' + esc(p.id) + '">Edit</button>' +
+          '<button type="button" class="btn danger small" data-del-project="' + esc(p.id) + '">Delete</button>' +
+          "</div>") + "</div>";
   }).join("");
   document.querySelectorAll("[data-edit-project]").forEach(function(b){
     b.addEventListener("click", function(){
@@ -1396,6 +1682,14 @@ $("#projectForm").addEventListener("submit", function(e){
   };
   if(!project.name){ toast("Enter a project name"); return; }
   if($("#projectId").value) project.id = $("#projectId").value;
+  if(isAgent()){
+    var upd = {key: agentKey, name: project.name, ownerAgent: project.ownerAgent,
+      status: project.status, nextStep: project.nextStep, link: project.link};
+    if(project.id) upd.id = project.id;
+    mutate(api("updateProject", upd), "Project updated")
+      .then(function(r){ if(r !== null) resetProjectForm(); });
+    return;
+  }
   mutate(api("upsertProject", {token: token, project: project}), "Project saved")
     .then(function(r){ if(r !== null) resetProjectForm(); });
 });
@@ -1409,8 +1703,12 @@ function resetAccountForm(){
   $("#accountCancel").classList.add("hidden");
 }
 function renderAccounts(){
+  if(isAgent() && !can("viewAccounts")){
+    $("#accountList").innerHTML = emptyHtml("The account directory is not shared with you.");
+    return;
+  }
   if(!data.accounts.length){
-    $("#accountList").innerHTML = emptyHtml("No accounts yet. Add one from the form above — no passwords, only links and purpose.");
+    $("#accountList").innerHTML = emptyHtml(isAgent() ? "No accounts in the directory yet." : "No accounts yet. Add one from the form above — no passwords, only links and purpose.");
     return;
   }
   $("#accountList").innerHTML = data.accounts.map(function(a){
@@ -1425,10 +1723,11 @@ function renderAccounts(){
       "</span>" +
       (href ? '<a class="btn ghost small" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">Open ↗</a>' : "") +
       "</div>" +
+      (isAgent() ? '' :
       '<div class="btn-row">' +
       '<button type="button" class="btn ghost small" data-edit-account="' + esc(a.id) + '">Edit</button>' +
-      '<button type="button" class="btn danger small" data-del-account="' + esc(a.id) + '">Delete</button>' +
-      "</div></div>";
+      '<button type="button" class="btn danger small" data-del-account="' + esc(a.id) + '">Delete</button></div>') +
+      "</div>";
   }).join("");
   document.querySelectorAll("[data-edit-account]").forEach(function(b){
     b.addEventListener("click", function(){
@@ -1558,7 +1857,7 @@ function renderAgents(){
         });
       }, function(e){
         setBusy(false);
-        if(isAuthError(e)){ goLogin("Your session expired — please log in again."); return; }
+        if(isAuthError(e)){ goLogin(isAgent() ? "Your agent key was not accepted anymore — it may be revoked or switched off. Ask Hasan." : "Your session expired — please log in again."); return; }
         showErr("appError", e.message); toast(e.message);
       });
     });
@@ -1617,7 +1916,7 @@ $("#agentForm").addEventListener("submit", function(e){
     });
   }, function(err){
     setBusy(false);
-    if(isAuthError(err)){ goLogin("Your session expired — please log in again."); return; }
+    if(isAuthError(err)){ goLogin(isAgent() ? "Your agent key was not accepted anymore — it may be revoked or switched off. Ask Hasan." : "Your session expired — please log in again."); return; }
     showErr("appError", err.message); toast(err.message);
   });
 });
@@ -1632,8 +1931,12 @@ function resetKbForm(){
 }
 function renderKnowledge(){
   var q = $("#kbSearch").value.trim().toLowerCase();
+  if(isAgent() && !can("readKnowledge")){
+    $("#kbList").innerHTML = emptyHtml("Reading knowledge is switched off for you. Ask Hasan if you need it.");
+    return;
+  }
   if(!data.knowledge.length){
-    $("#kbList").innerHTML = emptyHtml("Knowledge base is empty. Add the first entry from the form above.");
+    $("#kbList").innerHTML = emptyHtml(isAgent() ? "Knowledge base is empty for now." : "Knowledge base is empty. Add the first entry from the form above.");
     return;
   }
   var list = data.knowledge.filter(function(k){
@@ -1649,10 +1952,11 @@ function renderKnowledge(){
     return '<div class="card"><div class="title-line">' + esc(k.title) +
       ' <span class="chip">👁 ' + esc(audience) + "</span></div>" +
       '<p class="prewrap" style="margin:.45rem 0 0">' + esc(k.body) + "</p>" +
+      (isAgent() ? "" :
       '<div class="btn-row">' +
       '<button type="button" class="btn ghost small" data-edit-kb="' + esc(k.id) + '">Edit</button>' +
       '<button type="button" class="btn danger small" data-del-kb="' + esc(k.id) + '">Delete</button>' +
-      "</div></div>";
+      "</div>") + "</div>";
   }).join("");
   document.querySelectorAll("[data-edit-kb]").forEach(function(b){
     b.addEventListener("click", function(){
@@ -1700,6 +2004,17 @@ $("#kbForm").addEventListener("submit", function(e){
 /* ================= render all ================= */
 function renderAll(){
   fillAllSelects();
+  if(isAgent()){
+    renderAgentHome();
+    renderCommon();
+    renderCommands();
+    renderReports();
+    renderProjects();
+    renderAccounts();
+    renderKnowledge();
+    updateCommonBadge();
+    return;
+  }
   renderOrbit();
   renderSummary();
   renderActivity();
@@ -1716,6 +2031,7 @@ function renderAll(){
 /* ================= auth flows ================= */
 function enterApp(){
   showApp();
+  applyModeUI();
   startCommonPolling();
   switchView(currentView || "home");
   setBusy(true, "Loading data…");
@@ -1723,7 +2039,7 @@ function enterApp(){
     setBusy(false);
   }, function(e){
     setBusy(false);
-    if(isAuthError(e)){ goLogin("Your session expired — please log in again."); return; }
+    if(isAuthError(e)){ goLogin(isAgent() ? "Your agent key was not accepted anymore — it may be revoked or switched off. Ask Hasan." : "Your session expired — please log in again."); return; }
     showErr("appError", e.message);
   });
 }
@@ -1737,6 +2053,8 @@ $("#loginForm").addEventListener("submit", function(e){
     var t = d && (d.token || (typeof d === "string" ? d : null));
     if(!t){ showErr("loginError", "Login failed — try again."); return; }
     token = t;
+    mode = "owner"; agentKey = null; agentProfile = null; agentPerms = {};
+    sstore.del("ps-agent-key"); sstore.del("ps-mode");
     store.set("ps-token", token);
     $("#pw").value = "";
     toast("Welcome, Hasan");
@@ -1744,6 +2062,39 @@ $("#loginForm").addEventListener("submit", function(e){
   }, function(err){
     btn.disabled = false; btn.textContent = "Enter";
     showErr("loginError", err.message || "Login failed");
+  });
+});
+$("#agentLoginForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  hideErr("loginError");
+  var key = $("#agentKey").value.trim();
+  if(!key){ showErr("loginError", "Paste your secret key first."); return; }
+  var btn = $("#agentLoginSubmit");
+  btn.disabled = true; btn.textContent = "Checking key…";
+  api("agentLogin", {key: key}).then(function(d){
+    btn.disabled = false; btn.textContent = "Enter as Agent";
+    if(!d || !d.agent){
+      showErr("loginError", "That secret key was not accepted. Check the key Hasan gave you.");
+      return;
+    }
+    mode = "agent";
+    agentKey = key;
+    token = null; store.del("ps-token");
+    sstore.set("ps-agent-key", key);   /* sessionStorage only */
+    sstore.set("ps-mode", "agent");
+    $("#agentKey").value = "";         /* never keep/show the full key */
+    applyAgentDashboard(d);
+    currentView = "home";
+    toast("Welcome, " + (agentProfile.name || "Agent"));
+    enterApp();
+  }, function(err){
+    btn.disabled = false; btn.textContent = "Enter as Agent";
+    var m = String((err && err.message) || "");
+    if(m.toLowerCase().indexOf("invalid credentials") > -1){
+      showErr("loginError", "That secret key was not accepted. It may be wrong, revoked, or this agent is switched off. Check the key Hasan gave you — do not keep retrying, and never ask for Hasan's password.");
+    } else {
+      showErr("loginError", m || "Agent login failed — try again.");
+    }
   });
 });
 $("#setupForm").addEventListener("submit", function(e){
@@ -1781,17 +2132,25 @@ $("#setupForm").addEventListener("submit", function(e){
   }
   showScreen("screen-loading");
   token = store.get("ps-token") || null;
+  var savedAgentKey = sstore.get("ps-mode") === "agent" ? sstore.get("ps-agent-key") : null;
   apiPing().then(function(d){
     var setupDone = d && (d.setupDone === true || d.setupDone === "true");
     if(d && "setupDone" in Object(d) && !setupDone){
       token = null; store.del("ps-token");
+      sstore.del("ps-agent-key"); sstore.del("ps-mode");
       showScreen("screen-setup");
       return;
     }
-    if(token){ enterApp(); }
-    else showScreen("screen-login");
+    if(savedAgentKey){
+      mode = "agent"; agentKey = savedAgentKey; token = null;
+      enterApp();
+    }
+    else if(token){ mode = "owner"; enterApp(); }
+    else { setLoginMode("owner"); showScreen("screen-login"); }
   }, function(err){
-    if(token){ enterApp(); return; }
+    if(savedAgentKey){ mode = "agent"; agentKey = savedAgentKey; token = null; enterApp(); return; }
+    if(token){ mode = "owner"; enterApp(); return; }
+    setLoginMode("owner");
     showScreen("screen-login");
     showErr("loginError", "Could not reach the server: " + err.message);
   });
