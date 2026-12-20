@@ -65,6 +65,7 @@ var ERR = {
   setupDone: 'সেটআপ আগেই হয়ে গেছে / Setup already completed',
   setupNeeded: 'আগে সেটআপ করুন / Setup required first',
   weakPassword: 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে / Password must be at least 8 characters',
+  wrongSetupCode: 'সেটআপ কোড ভুল / Wrong setup code',
   busy: 'সার্ভার ব্যস্ত, আবার চেষ্টা করুন / Server busy, try again'
 };
 
@@ -500,7 +501,7 @@ function actionSetup(body) {
   var setupToken = typeof body.setupToken === 'string' ? body.setupToken.trim() : '';
   if (sha256Hex(setupToken) !== SETUP_TOKEN_HASH) {
     rateFail('setup');
-    throw new Error('সেটআপ কোড ভুল / Wrong setup code');
+    throw new Error(ERR.wrongSetupCode);
   }
   var password = typeof body.password === 'string' ? body.password : '';
   if (password.length < 8 || password.length > 200) {
@@ -1022,6 +1023,7 @@ function doPost(e) {
     var data = dispatch(body);
     return jsonOut({ ok: true, data: data });
   } catch (err) {
+    console.error('doPost error: ' + (err && err.stack ? err.stack : err));
     var msg = (err && err.message) ? String(err.message) : ERR.generic;
     // Only our own known error strings go out; anything else is generic.
     var known = false;
