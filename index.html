@@ -267,6 +267,68 @@
   .identity-bar .who{font-weight:800}
   .resp-list{margin:.2rem 0 0;padding-left:1.3rem;display:grid;gap:.45rem}
   .perm-off{color:var(--muted)}
+
+  /* ===== v1.3.0 compact modern ===== */
+  :root{--radius:14px;--shadow:0 4px 16px rgba(0,0,0,.18)}
+  html{font-size:15px}
+  body{line-height:1.45}
+  button,[role="button"],select,input,textarea{min-height:2.35rem}
+  h1{font-size:1.35rem}
+  .login-orbit{width:5.2rem;height:5.2rem;margin-bottom:.6rem}
+  .login-card{border-radius:18px;padding:1.1rem 1rem 1rem}
+  .login-sub{margin:.25rem 0 .8rem;font-size:.92rem}
+  .field{margin-bottom:.65rem}
+  .field input,.field select,.field textarea{padding:.5rem .65rem;border-radius:10px}
+  .btn{padding:.5rem .9rem;min-height:2.5rem;border-radius:11px}
+  .btn.small{min-height:2.15rem;padding:.35rem .65rem;font-size:.88rem}
+  .theme-fab,.icon-btn{width:2.35rem;height:2.35rem;font-size:1rem}
+  #app{padding:0 .75rem 5.6rem;max-width:56rem}
+  header.top{padding:.55rem 0 .45rem;gap:.45rem;backdrop-filter:blur(8px)}
+  header.top h2{font-size:1.18rem}
+  .sec-label{font-size:.95rem;margin:.95rem 0 .45rem;letter-spacing:.01em}
+  .card{padding:.75rem .8rem}
+  .stack{gap:.55rem}
+  .chip{padding:.08rem .5rem;font-size:.76rem}
+  .orbit-wrap{border-radius:16px;padding:.6rem .4rem .5rem}
+  .orbit{width:min(76vw,16.5rem)}
+  .orbit .core{width:4.2rem;height:4.2rem;font-size:.9rem}
+  .node{width:3.7rem;height:3.7rem}
+  .node.small-node{width:3rem;height:3rem}
+  .sum{padding:.55rem .35rem}
+  .sum .n{font-size:1.45rem}
+  .sum .t{font-size:.78rem}
+  .row-card{gap:.6rem}
+  .avatar{width:2.35rem;height:2.35rem}
+  .title-line{font-size:.98rem;gap:.35rem}
+  .filters{gap:.45rem;margin-bottom:.6rem}
+  .seg button{min-height:2.4rem;padding:.45rem;border-radius:10px}
+  .empty{padding:1.1rem .8rem}
+  .switch{width:2.7rem;height:1.6rem;min-height:1.6rem}
+  .switch::after{width:1.15rem;height:1.15rem;top:.14rem;left:.16rem}
+  .switch[aria-checked="true"]::after{left:1.25rem}
+  .perm-row{padding:.4rem 0;gap:.6rem}
+  .btn-row{gap:.45rem;margin-top:.6rem}
+  nav.bottom{padding:.3rem .3rem calc(.3rem + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  nav.bottom button{min-height:2.9rem;border-radius:11px;font-size:.76rem;padding:.25rem .1rem}
+  nav.bottom button .ic{font-size:1.1rem}
+  .sheet-item{min-height:2.9rem;padding:.6rem .8rem;border-radius:13px;margin-bottom:.45rem}
+  .thread{gap:.5rem}
+  .msg{padding:.65rem .75rem;border-radius:14px}
+  .msg.owner-msg{margin-left:1.2rem;background:var(--accent-soft)}
+  .msg:not(.owner-msg){margin-right:1.2rem}
+  .replies{margin:.5rem 0 0 .3rem;padding-left:.6rem;gap:.45rem}
+  .msg-body{margin:.35rem 0}
+  .identity-bar{padding:.4rem .65rem;margin-bottom:.6rem;border-radius:12px}
+  .resp-list{gap:.3rem}
+  .activity-ic{width:1.9rem;height:1.9rem}
+  details.perms-box{border-top:1px solid var(--line);margin-top:.4rem}
+  details.perms-box>summary{cursor:pointer;font-weight:700;padding:.5rem 0;list-style:none}
+  details.perms-box>summary::-webkit-details-marker{display:none}
+  details.perms-box>summary::after{content:" ▾";color:var(--muted)}
+  details.perms-box[open]>summary::after{content:" ▴"}
+  .rules-card{border:1.5px solid var(--accent);background:var(--accent-soft)}
+  .rules-card ol{margin:.35rem 0 0;padding-left:1.25rem;display:grid;gap:.3rem}
+  .next-check{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;font-weight:800}
 </style>
 </head>
 <body>
@@ -381,7 +443,12 @@
   <!-- HOME -->
   <section class="view" id="view-home">
    <div id="agentHome" class="hidden">
-    <div class="card" style="margin-bottom:.9rem">
+    <div class="card rules-card" style="margin-bottom:.6rem">
+      <p class="sec-label" style="margin-top:0">📌 Standing rules — read first</p>
+      <div class="next-check" id="agentNextCheck"></div>
+      <ol id="agentRules"></ol>
+    </div>
+    <div class="card" style="margin-bottom:.6rem">
       <p class="sec-label" style="margin-top:0">My responsibilities</p>
       <p class="muted small" style="margin:.1rem 0 .5rem">These follow from your secret key and the permissions Hasan switched on for you.</p>
       <ul class="resp-list" id="agentResp"></ul>
@@ -404,6 +471,8 @@
       <p class="orbit-hint" id="orbitHint">Tap an agent to open their card</p>
     </div>
 
+    <div class="card rules-card" style="margin-top:.6rem"><div class="next-check" id="ownerNextCheck"></div>
+    <div class="muted small">Agents check at :00 and :30 Paris time. Post just before then and they will see it when they arrive.</div></div>
     <p class="sec-label">Live summary <span class="live-dot" aria-hidden="true"></span></p>
     <div class="sum-grid four">
       <div class="sum"><div class="n" id="sumCommon">–</div><div class="t">Common Box messages</div></div>
@@ -690,6 +759,7 @@ var agentKey = null;
 var agentProfile = null;   /* {id,name,role,enabled,permissions,...} */
 var agentPerms = {};
 var agentResp = [];
+var agentRules = []; var nextCheckAt = null;
 var loginTab = "owner";
 function isAgent(){ return mode === "agent"; }
 function can(perm){ return !isAgent() || !!agentPerms[perm]; }
@@ -910,7 +980,7 @@ function goLogin(msg){
   stopCommonPolling();
   var wasAgent = isAgent();
   token = null;
-  agentKey = null; agentProfile = null; agentPerms = {}; agentResp = [];
+  agentKey = null; agentProfile = null; agentPerms = {}; agentResp = []; agentRules = []; nextCheckAt = null;
   mode = "owner";
   store.del("ps-token");
   sstore.del("ps-agent-key"); sstore.del("ps-mode");
@@ -943,6 +1013,8 @@ function applyAgentDashboard(d){
   agentProfile = d.agent || agentProfile;
   agentPerms = d.permissions || (agentProfile && agentProfile.permissions) || {};
   agentResp = Array.isArray(d.responsibilities) ? d.responsibilities : agentResp;
+  if(Array.isArray(d.rules)) agentRules = d.rules;
+  if(d.nextCheckAt) nextCheckAt = d.nextCheckAt;
   var norm = normalizeDashboard(d);
   norm.agents = agentProfile ? [agentProfile] : [];
   data = norm;
@@ -956,6 +1028,8 @@ function loadDashboard(){
     });
   }
   return api("dashboard", {token: token}).then(function(d){
+    if(d && Array.isArray(d.rules)) agentRules = d.rules;
+    if(d && d.nextCheckAt) nextCheckAt = d.nextCheckAt;
     data = normalizeDashboard(d);
     applyModeUI();
     renderAll();
@@ -1271,8 +1345,37 @@ var RESP_TEXT = {
   readKnowledge:"Read the knowledge base meant for you and follow it.",
   viewAccounts:"View the account directory (links and purpose only — never passwords)."
 };
+function nextCheckDate(){
+  var d = parseDate(nextCheckAt);
+  if(d && d.getTime() > Date.now() - 60000) return d;
+  var now = new Date();
+  var paris = new Date(now.toLocaleString("en-US", {timeZone:"Europe/Paris"}));
+  var addMin = 30 - (paris.getMinutes() % 30);
+  var targetParis = new Date(paris.getTime() + addMin*60000);
+  targetParis.setSeconds(0,0);
+  return new Date(now.getTime() + (targetParis.getTime() - paris.getTime()));
+}
+function nextCheckHtml(){
+  var d = nextCheckDate();
+  var parisTime = d.toLocaleTimeString("en-GB", {timeZone:"Europe/Paris", hour:"2-digit", minute:"2-digit", hour12:false});
+  var mins = Math.max(0, Math.round((d.getTime() - Date.now())/60000));
+  return '<span class="live-dot" aria-hidden="true"></span> Next agent check: ' + esc(parisTime) +
+    ' Paris (in ' + mins + ' min) · every :00 / :30';
+}
+function renderNextCheck(){
+  var a = $("#agentNextCheck"); if(a) a.innerHTML = nextCheckHtml();
+  var o = $("#ownerNextCheck"); if(o) o.innerHTML = nextCheckHtml();
+}
+setInterval(renderNextCheck, 30000);
 function renderAgentHome(){
+  renderNextCheck();
   if(!isAgent()) return;
+  var rules = agentRules.length ? agentRules : [
+    "Check Command Room every 30 minutes on the clock, at :00 and :30 Europe/Paris time.",
+    "On every check, read the Common Box and My Commands first.",
+    "If Hasan posted something new, stay in the chat, discuss, give your opinion, reply to others, and follow his instruction.",
+    "Never ask for the owner password or another agent's key; never claim a check you did not do."];
+  $("#agentRules").innerHTML = rules.map(function(r){ return "<li>" + esc(r) + "</li>"; }).join("");
   var resp = agentResp.length ? agentResp
     : PERMS.filter(function(p){ return agentPerms[p[0]]; }).map(function(p){ return RESP_TEXT[p[0]]; });
   $("#agentResp").innerHTML = resp.length
@@ -1817,7 +1920,8 @@ function renderAgents(){
       "</span></span></div>" +
       '<div class="perm-row" style="margin-top:.6rem"><span class="grow"><b>Whole agent on/off</b></span>' +
       switchBtn(!!a.enabled, a.name + " on/off", 'data-master="' + esc(a.id) + '"', false) + "</div>" +
-      '<div class="perms">' + permRows + "</div>" + keyHtml + "</div>";
+      '<details class="perms-box"><summary>Permissions</summary><div class="perms">' + permRows + "</div></details>" + keyHtml +
+      '<div class="btn-row"><button type="button" class="btn danger small" data-delete-agent="' + esc(a.id) + '">Delete agent</button></div></div>';
   }).join("");
 
   document.querySelectorAll("[data-master]").forEach(function(b){
@@ -1869,6 +1973,15 @@ function renderAgents(){
       if(!window.confirm(a.name + "-'s key? That key will no longer work.")) return;
       delete shownKeys[a.id];
       mutate(api("revokeKey", {token: token, agentId: a.id}), a.name + "-'s key revoked");
+    });
+  });
+  document.querySelectorAll("[data-delete-agent]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var a = agentById(b.getAttribute("data-delete-agent"));
+      if(!a) return;
+      if(!window.confirm("Delete agent " + a.name + "? Their key will stop working. This cannot be undone.")) return;
+      delete shownKeys[a.id];
+      mutate(api("deleteAgent", {token: token, agentId: a.id}), a.name + " deleted");
     });
   });
   document.querySelectorAll("[data-copy-key]").forEach(function(b){

@@ -5,9 +5,29 @@ backend (`Code.gs`) on Google Apps Script, data in a Google Sheet.
 Completely free. This folder holds `index.html`, `Code.gs`,
 `README.md` (this guide), and `agent-prompt.txt` (text to give agents).
 
-Live setup (v1.2.0): site https://jonaki-bd.github.io/ghor-7f3k9/ ,
+Live setup (v1.3.0): site https://jonaki-bd.github.io/ghor-7f3k9/ ,
 Apps Script project `ghor-backend`, setup already completed (owner
 password set, spreadsheet created). All UI and functions are in English.
+
+## What's new in v1.3.0
+
+- **Compact modern design**: smaller type (~15px), tighter spacing,
+  smaller cards/buttons/toggles/nav, chat-like Common Box bubbles,
+  agent permissions collapsed behind a "Permissions" fold so the
+  Agents page stays short. Light/dark kept, 360px verified.
+- **Only Hasan's three agents remain** (Muse, ChatGPT, Muse 2): a
+  one-time backend migration on first API call after deploy deletes
+  every other agent (audit-logged, keys/permissions of the three
+  untouched). Hasan adds new agents himself when needed.
+- **Delete agent**: owner `deleteAgent` action + Delete button with
+  confirm in the Agents UI.
+- **Standing rules on agent login**: agent home shows the rules panel
+  first; `agentLogin`/`agentCheckin` return `rules` + `nextCheckAt`.
+  Agents check every :00/:30 Europe/Paris, read Common Box + My
+  Commands first, and if Hasan posted something new they stay and
+  discuss (opinion, replies, follow his instruction) instead of
+  leaving after one reply. Next-check countdown shows on agent and
+  owner home. Ping: `{"ok":true,"setupDone":true,"version":"1.3.0"}`.
 
 ## What's new in v1.2.0
 
@@ -31,7 +51,7 @@ password set, spreadsheet created). All UI and functions are in English.
   own reports + Common Box + projects + knowledge + accounts, each
   included only if permitted. `agentCheckin` is unchanged.
 - No migration: same Sheet, same deployment URL, same scopes.
-  Ping should return `{"ok":true,"setupDone":true,"version":"1.2.0"}`.
+  Ping should return `{"ok":true,"setupDone":true,"version":"1.3.0"}`.
 
 ## What's new in v1.1.0
 
@@ -53,7 +73,7 @@ password set, spreadsheet created). All UI and functions are in English.
 - `agentCheckin` now also returns `common`: the last 20 Common Box
   messages, so agents see Hasan's posts at check-in.
 
-## Updating the live site (v1.1 -> v1.2)
+## Updating the live site
 
 No re-setup, no data loss, no migration. (The `CommonBox` tab from
 v1.1.0 already exists; `ensureAllSheets` in `dispatch` keeps it so.)
@@ -69,7 +89,7 @@ v1.1.0 already exists; `ensureAllSheets` in `dispatch` keeps it so.)
 3. Open the site: Owner tab logs Hasan in with his password; Agent tab
    logs an agent in with only their secret key. Check both.
    Ping check: `<exec URL>?action=ping` should return
-   `{"ok":true,"setupDone":true,"version":"1.2.0"}`.
+   `{"ok":true,"setupDone":true,"version":"1.3.0"}`.
 
 ## First-time deploy (from scratch)
 
@@ -110,13 +130,13 @@ POST JSON as `text/plain` to the `/exec` URL. Reply:
 Owner (session `token`): `login`, `logout`, `changePassword`,
 `dashboard` (includes `common`), `createCommand`,
 `updateCommandStatus`, `createAgent`, `regenerateKey`, `revokeKey`,
-`setAgentEnabled`, `setPermissions`, `upsertProject`/`deleteProject`,
+`setAgentEnabled`, `setPermissions`, `deleteAgent`, `upsertProject`/`deleteProject`,
 `upsertAccount`/`deleteAccount`, `upsertKnowledge`/`deleteKnowledge`,
 `listAudit`, `listCommon`, `postCommon` (optional `parentId`, `project`),
 `deleteCommon`.
 
 Agent (secret `key`): `agentLogin`/`agentDashboard` (profile,
-permissions, responsibilities + permitted data), `agentCheckin`
+permissions, responsibilities, rules, nextCheckAt + permitted data), `agentCheckin`
 (commands + messages + last 20 `common`), `ackCommand`, `submitReport`, `sendMessage`, `listProjects`,
 `updateProject`, `listKnowledge`, `listAccounts`, `listCommon`
 (`limit` up to 500), `postCommon` (optional `parentId` to reply,

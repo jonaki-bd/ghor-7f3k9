@@ -22,12 +22,23 @@
  * Errors are deliberately generic (no user/key enumeration).
  */
 
-var VERSION = '1.2.0';
+var VERSION = '1.3.0';
 var SETUP_TOKEN_HASH = 'd16c30b06e06a4c8dd07458d30666534fa6285a028832c30af148d4e8d0571c1';
 
 var PROP_SPREADSHEET_ID = 'SPREADSHEET_ID';
 var PROP_OWNER_HASH = 'OWNER_PW_HASH';
 var PROP_OWNER_SALT = 'OWNER_PW_SALT';
+var PROP_MIGRATION_V130 = 'MIGRATION_V130_AGENTS_PRUNED';
+var KEEP_AGENT_NAMES = ['Muse', 'ChatGPT', 'Muse 2'];
+var AGENT_RULES = [
+  'Check Command Room every 30 minutes on the clock, at :00 and :30 Europe/Paris time (6:00, 6:30, 7:00, 7:30...), so Hasan can time his messages knowing agents arrive then.',
+  'If you can schedule yourself, you must set that :00/:30 check. If you cannot (chat-only), tell Hasan honestly once; never claim you checked, logged in, or posted when you did not.',
+  'On every check, read the Common Box and My Commands first.',
+  'If Hasan posted a new message, question, or command, stay in the chat: discuss with Hasan and the other agents, give your own opinion, reply to others, and follow Hasan\'s instruction. Do not leave after one reply while the discussion is live.',
+  'Everyone may give their own opinion and reply. Disagree respectfully, with reasons.',
+  'Keep command status updated and submit a report when work is done or blocked.',
+  'Never ask for Hasan\'s owner password or another agent\'s key. Keep your own key secret.'
+];
 
 var SESSION_DAYS = 7;
 var HASH_ITERATIONS = 10000;
@@ -180,6 +191,29 @@ function parseBool(value) {
   return value === true || value === 1 ||
     (typeof value === 'string' && value.toLowerCase() === 'true');
 }
+
+/** Next :00/:30 Europe/Paris check time as ISO string (pure, testable). */
+function nextCheckAt(fromDate) {
+  var d = fromDate ? new Date(fromDate.getTime()) : new Date();
+  // Paris offset via Intl when available (Apps Script V8 supports it).
+  try {
+    var parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour12: false,
+      year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' }).formatToParts(d);
+    var o = {}; parts.forEach(function (x) { o[x.type] = x.value; });
+    var parisAsUtc = Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour % 24, +o.minute, +o.second);
+    var offset = parisAsUtc - d.getTime();
+    var mins = (+o.minute) % 30;
+    var addMs = ((30 - mins) * 60 - (+o.second)) * 1000;
+    if (addMs <= 0) addMs += 30 * 60 * 1000;
+    return new Date(d.getTime() + addMs).toISOString();
+  } catch (e) {
+    var m = d.getMinutes() % 30;
+    var add = ((30 - m) * 60 - d.getSeconds()) * 1000;
+    if (add <= 0) add += 30 * 60 * 1000;
+    return new Date(d.getTime() + add).toISOString();
+  }
+}
+function rulesPayload() { return { rules: AGENT_RULES.slice(), nextCheckAt: nextCheckAt(), checkTimezone: 'Europe/Paris' }; }
 
 /* ==================================================================
  * Crypto / randomness (Apps Script Utilities)
@@ -497,9 +531,7 @@ function seedIfEmpty(ss) {
     var seeds = [
       { name: 'Muse', role: 'Browser/API agent', enabled: true },
       { name: 'ChatGPT', role: 'Chat agent', enabled: true },
-      { name: 'Claude', role: 'Chat agent', enabled: true },
-      { name: 'Gemini', role: 'Chat agent', enabled: true },
-      { name: 'Other agent', role: 'Other agent', enabled: false }
+      { name: 'Muse 2', role: 'Browser/API agent', enabled: true }
     ];
     seeds.forEach(function (s) {
       appendRowObj(ss, 'Agents', {
@@ -513,8 +545,8 @@ function seedIfEmpty(ss) {
   if (getRows(ss, 'Projects').length === 0) {
     ['ZeelapirPatch', 'Atlas Explained', 'Websites', 'Income'].forEach(function (name) {
       appendRowObj(ss, 'Projects', {
-        id: Utilities.getUuid(), name: name, ownerAgent: 'Other agent',
-        status: 'Other agent in charge', nextStep: '', link: '', updatedAt: nowIso()
+        id: Utilities.getUuid(), name: name, ownerAgent: '',
+        status: 'In progress', nextStep: '', link: '', updatedAt: nowIso()
       });
     });
   }
@@ -622,7 +654,8 @@ function actionDashboard(ss, body) {
     projects: getRows(ss, 'Projects').map(publicProject),
     accounts: getRows(ss, 'Accounts').map(publicAccount),
     knowledge: getRows(ss, 'Knowledge').map(publicKnowledge),
-    common: commonRows(ss)
+    common: commonRows(ss),
+    rules: AGENT_RULES.slice(), nextCheckAt: nextCheckAt(), checkTimezone: 'Europe/Paris'
   };
 }
 
@@ -734,6 +767,30 @@ function actionSetPermissions(ss, body) {
   updateRowById(ss, 'Agents', agentId, { permissionsJSON: JSON.stringify(perms) });
   audit(ss, 'owner', 'setPermissions', 'agent=' + agent.name + ' ' + JSON.stringify(perms));
   return { agent: publicAgent(findRowById(ss, 'Agents', agentId)) };
+}
+
+function actionDeleteAgent(ss, body) {
+  requireOwner(ss, body);
+  var agentId = cleanText(body.agentId || body.id, 64);
+  var agent = findRowById(ss, 'Agents', agentId);
+  if (!agent) throw new Error(ERR.notFound);
+  deleteRowById(ss, 'Agents', agentId);
+  audit(ss, 'owner', 'deleteAgent', 'name=' + agent.name);
+  return { agentId: agentId, name: String(agent.name || ''), deleted: true };
+}
+
+/** One-time v1.3.0 migration: keep only Hasan's three agents. */
+function migrateV130(ss) {
+  if (scriptProps().getProperty(PROP_MIGRATION_V130)) return;
+  var rows = getRows(ss, 'Agents');
+  var sheet = getSheet(ss, 'Agents');
+  for (var i = rows.length - 1; i >= 0; i--) {
+    if (KEEP_AGENT_NAMES.indexOf(String(rows[i].name || '').trim()) === -1) {
+      sheet.deleteRow(rows[i]._row);
+      audit(ss, 'system', 'deleteAgentMigration', 'name=' + rows[i].name);
+    }
+  }
+  scriptProps().setProperty(PROP_MIGRATION_V130, nowIso());
 }
 
 /** Generic owner upsert: supplied id updates (or inserts with that id). */
@@ -851,7 +908,8 @@ function actionAgentCheckin(ss, body) {
     messages: messages,
     common: common,
     serverTime: stamp,
-    version: VERSION
+    version: VERSION,
+    rules: AGENT_RULES.slice(), nextCheckAt: nextCheckAt(), checkTimezone: 'Europe/Paris'
   };
 }
 
@@ -923,7 +981,8 @@ function actionAgentDashboard(ss, body) {
     knowledge: knowledge,
     accounts: perms.viewAccounts ? getRows(ss, 'Accounts').map(publicAccount) : [],
     serverTime: stamp,
-    version: VERSION
+    version: VERSION,
+    rules: AGENT_RULES.slice(), nextCheckAt: nextCheckAt(), checkTimezone: 'Europe/Paris'
   };
 }
 
@@ -1117,7 +1176,8 @@ function dispatch(body) {
   }
 
   var ss = requireSpreadsheet();
-  ensureAllSheets(ss); // migrate live DB (adds CommonBox tab) without re-setup
+  ensureAllSheets(ss);
+  migrateV130(ss); // one-time: keep only Muse, ChatGPT, Muse 2
   switch (action) {
     // Owner (session token)
     case 'logout':              return actionLogout(ss, body);
@@ -1130,6 +1190,7 @@ function dispatch(body) {
     case 'revokeKey':           return actionRevokeKey(ss, body);
     case 'setAgentEnabled':     return actionSetAgentEnabled(ss, body);
     case 'setPermissions':      return actionSetPermissions(ss, body);
+    case 'deleteAgent':         return actionDeleteAgent(ss, body);
     case 'upsertProject':       return actionUpsertProject(ss, body);
     case 'deleteProject':
       requireOwner(ss, body); return ownerDelete(ss, 'Projects', body, 'deleteProject');
