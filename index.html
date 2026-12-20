@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="bn" data-theme="dark">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta name="robots" content="noindex, nofollow" />
 <link rel="icon" href="data:," />
-<title>হাসানের Command Room</title>
+<title>Hasan's Command Room</title>
 <style>
   :root{
     --accent:#0fb5a6; --accent-ink:#04332e; --accent-soft:rgba(15,181,166,.14);
@@ -227,6 +227,31 @@
   #busy.open{display:flex}
   #busy .box{background:var(--card);border:1px solid var(--line);border-radius:20px;
     padding:1.4rem 1.6rem;text-align:center;box-shadow:var(--shadow);font-weight:700}
+  /* common box + activity */
+  .badge{display:inline-flex;align-items:center;border-radius:999px;padding:.1rem .6rem;font-size:.78rem;font-weight:800}
+  .badge.owner{background:var(--accent);color:var(--accent-ink)}
+  .badge.agent{background:var(--chip);color:var(--ink);border:1px solid var(--line)}
+  .thread{display:grid;gap:.7rem}
+  .msg{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:.9rem 1rem;box-shadow:var(--shadow);min-width:0}
+  .msg.owner-msg{border-color:var(--accent)}
+  .msg.new-flash{animation:flash 1.6s ease}
+  @keyframes flash{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:var(--shadow)}}
+  .replies{margin:.7rem 0 0 .4rem;padding-left:.8rem;border-left:3px solid var(--accent-soft);display:grid;gap:.6rem}
+  .replies .msg{box-shadow:none;background:var(--card2)}
+  .msg-head{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+  .msg-body{white-space:pre-wrap;word-break:break-word;margin:.5rem 0}
+  .reply-box{margin-top:.7rem;display:grid;gap:.5rem}
+  .reply-box textarea{width:100%;background:var(--card2);border:1.5px solid var(--line);border-radius:12px;padding:.6rem .75rem;resize:vertical;min-height:3.4rem}
+  .live-dot{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:var(--accent);animation:pulse 1.8s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .nav-badge{position:absolute;top:.15rem;right:calc(50% - 1.5rem);background:var(--bad);color:#fff;border-radius:999px;
+    font-size:.68rem;font-weight:800;padding:.02rem .42rem;line-height:1.5}
+  nav.bottom button{position:relative}
+  .activity-item{display:flex;gap:.7rem;align-items:flex-start}
+  .activity-ic{flex:none;width:2.3rem;height:2.3rem;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center}
+  .sum-grid.four{grid-template-columns:repeat(4,1fr)}
+  @media (max-width:430px){.sum-grid.four{grid-template-columns:repeat(2,1fr)}}
+  @media (prefers-reduced-motion:reduce){.live-dot,.msg.new-flash{animation:none}}
   @media (min-width:760px){
     .stack.cols2{grid-template-columns:1fr 1fr}
     .orbit{width:24rem}
@@ -235,14 +260,14 @@
 </head>
 <body>
 
-<button class="theme-fab" id="themeBtnAuth" type="button" aria-label="থিম বদলাও">🌙</button>
+<button class="theme-fab" id="themeBtnAuth" type="button" aria-label="Toggle theme">🌙</button>
 
 <!-- ============ LOADING ============ -->
 <main class="auth" id="screen-loading">
   <div class="login-card">
     <div class="spinner" aria-hidden="true"></div>
     <h1>Command Room</h1>
-    <p class="login-sub" id="loadingText">লোড হচ্ছে… একটু অপেক্ষা করো</p>
+    <p class="login-sub" id="loadingText">Loading… please wait</p>
   </div>
 </main>
 
@@ -250,19 +275,19 @@
 <main class="auth hidden" id="screen-notice">
   <div class="login-card wide">
     <div class="login-orbit" aria-hidden="true">
-      <div class="ring"></div><div class="core">হাসান</div>
+      <div class="ring"></div><div class="core">Hasan</div>
       <div class="dot d1"></div><div class="dot d2"></div><div class="dot d3"></div>
     </div>
     <h1>Command Room</h1>
-    <p class="login-sub">সাইটটা এখনো ব্যাকএন্ডের সাথে যুক্ত হয়নি। নিচের ধাপগুলো শেষ হলেই লগইন চালু হবে।</p>
+    <p class="login-sub">This site is not connected to its backend yet. Login will work once the steps below are done.</p>
     <ol class="steps">
-      <li>Google Sheet + Apps Script ব্যাকএন্ড তৈরি করো (ডাটাবেসের ট্যাবগুলোসহ)।</li>
-      <li>Apps Script-টা <b>Web app</b> হিসেবে deploy করো — execute as: তুমি নিজে, access: anyone (লগইন যাচাই স্ক্রিপ্টের ভেতরেই হবে)।</li>
-      <li>Deploy-এর পর পাওয়া Web app URL-টা এই ফাইলের স্ক্রিপ্টের একদম উপরে <code>API_URL</code>-এর জায়গায় বসাও (<code>PASTE_APPS_SCRIPT_URL_HERE</code> মুছে)।</li>
-      <li>ফাইলটা আবার আপলোড/প্রকাশ করে পেজটা রিফ্রেশ করো।</li>
-      <li>প্রথমবার খুললে নিজের পাসওয়ার্ড সেট করার স্ক্রিন আসবে — পাসওয়ার্ড শুধু তুমিই জানবে, কোথাও পাঠাতে হবে না।</li>
+      <li>Create the Google Sheet + Apps Script backend (with its database tabs).</li>
+      <li>Deploy Apps Script <b>as a Web app</b> — execute as: yourself, access: anyone (login is verified inside the script).</li>
+      <li>Paste the Web app URL you get after deploying at the top of this file's script, replacing <code>API_URL</code>- (delete <code>PASTE_APPS_SCRIPT_URL_HERE</code> ).</li>
+      <li>Re-upload/publish this file and refresh the page.</li>
+      <li>On first open you will set your own password — only you will know it; never send it anywhere.</li>
     </ol>
-    <div class="note">URL বসানোর আগে এখানে কোনো তথ্য দেখা যাবে না — এটা ইচ্ছা করেই এমন, যাতে ভুল করে নমুনা তথ্য আসল মনে না হয়।</div>
+    <div class="note">URL No data is shown before the URL is set — by design, so sample data is never mistaken for real data.</div>
   </div>
 </main>
 
@@ -270,28 +295,28 @@
 <main class="auth hidden" id="screen-setup">
   <div class="login-card">
     <div class="login-orbit" aria-hidden="true">
-      <div class="ring"></div><div class="core">হাসান</div>
+      <div class="ring"></div><div class="core">Hasan</div>
       <div class="dot d1"></div><div class="dot d2"></div><div class="dot d3"></div>
     </div>
-    <h1>প্রথমবার সেটআপ</h1>
-    <p class="login-sub">নিজের পাসওয়ার্ড সেট করো। এটাই তোমার Command Room-এর চাবি — কারো সাথে শেয়ার কোরো না, এজেন্টদের জন্য আলাদা চাবি আছে।</p>
-    <div class="err-box hidden" id="setupError"><span class="grow"></span><button type="button" data-close-err="setupError" aria-label="বন্ধ করো">✕</button></div>
+    <h1>First-time setup</h1>
+    <p class="login-sub">Set your own password. This is the key to your Command Room — never share it; agents get separate keys.</p>
+    <div class="err-box hidden" id="setupError"><span class="grow"></span><button type="button" data-close-err="setupError" aria-label="Close">✕</button></div>
     <form id="setupForm">
       <div class="field">
-        <label for="setupToken">সেটআপ কোড (Muse তোমাকে দিয়েছে)</label>
+        <label for="setupToken">Setup code (given to you by Muse)</label>
         <input id="setupToken" type="text" autocomplete="off" required />
       </div>
       <div class="field">
-        <label for="setupPw">নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)</label>
+        <label for="setupPw">New password (at least 8 characters)</label>
         <input id="setupPw" type="password" autocomplete="new-password" minlength="8" required />
       </div>
       <div class="field">
-        <label for="setupPw2">পাসওয়ার্ডটা আবার লেখো</label>
+        <label for="setupPw2">Write the password again</label>
         <input id="setupPw2" type="password" autocomplete="new-password" minlength="8" required />
       </div>
-      <button class="btn block" type="submit" id="setupSubmit">পাসওয়ার্ড সেট করো</button>
+      <button class="btn block" type="submit" id="setupSubmit">Set password</button>
     </form>
-    <p class="login-note">পাসওয়ার্ড সার্ভারে হ্যাশ হয়ে থাকবে — আসল রূপে কোথাও জমা হবে না।</p>
+    <p class="login-note">Your password is stored hashed on the server — never in plain form.</p>
   </div>
 </main>
 
@@ -299,33 +324,33 @@
 <main class="auth hidden" id="screen-login">
   <div class="login-card">
     <div class="login-orbit" aria-hidden="true">
-      <div class="ring"></div><div class="core">হাসান</div>
+      <div class="ring"></div><div class="core">Hasan</div>
       <div class="dot d1"></div><div class="dot d2"></div><div class="dot d3"></div>
     </div>
     <h1>Command Room</h1>
-    <p class="login-sub">হাসানের পার্সোনাল স্পেস — সব এজেন্ট, সব প্রজেক্ট, এক ঘরে।</p>
-    <div class="err-box hidden" id="loginError"><span class="grow"></span><button type="button" data-close-err="loginError" aria-label="বন্ধ করো">✕</button></div>
+    <p class="login-sub">Hasan's personal space — every agent, every project, one room.</p>
+    <div class="err-box hidden" id="loginError"><span class="grow"></span><button type="button" data-close-err="loginError" aria-label="Close">✕</button></div>
     <form id="loginForm">
       <div class="field">
-        <label for="pw">পাসওয়ার্ড</label>
+        <label for="pw">Password</label>
         <input id="pw" type="password" autocomplete="current-password" required />
       </div>
-      <button class="btn block" type="submit" id="loginSubmit">ঢোকো</button>
+      <button class="btn block" type="submit" id="loginSubmit">Enter</button>
     </form>
-    <p class="login-note">লগইন ছাড়া ভেতরের কোনো তথ্য দেখা যাবে না।</p>
+    <p class="login-note">Nothing inside is visible without logging in.</p>
   </div>
 </main>
 
 <!-- ============ APP ============ -->
 <div id="app" class="hidden">
   <header class="top">
-    <h2 id="viewTitle">হোম</h2>
-    <button class="icon-btn" id="refreshBtn" type="button" aria-label="তথ্য আবার লোড করো">↻</button>
-    <button class="icon-btn" id="themeBtn" type="button" aria-label="থিম বদলাও">🌙</button>
-    <button class="icon-btn" id="logoutBtn" type="button" aria-label="বের হয়ে যাও">⏻</button>
+    <h2 id="viewTitle">Home</h2>
+    <button class="icon-btn" id="refreshBtn" type="button" aria-label="Reload data">↻</button>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle theme">🌙</button>
+    <button class="icon-btn" id="logoutBtn" type="button" aria-label="Log out">⏻</button>
   </header>
 
-  <div class="err-box hidden" id="appError"><span class="grow"></span><button type="button" data-close-err="appError" aria-label="বন্ধ করো">✕</button></div>
+  <div class="err-box hidden" id="appError"><span class="grow"></span><button type="button" data-close-err="appError" aria-label="Close">✕</button></div>
 
   <!-- HOME -->
   <section class="view" id="view-home">
@@ -335,61 +360,94 @@
           <circle cx="50" cy="50" r="38" fill="none" stroke="var(--line)" stroke-width=".6" stroke-dasharray="2 2"/>
           <g id="orbitLines" stroke="var(--line)" stroke-width=".6"></g>
         </svg>
-        <div class="core">হাসান<br><span style="font-size:.72rem;font-weight:700">মালিক</span></div>
+        <div class="core">Hasan<br><span style="font-size:.72rem;font-weight:700">Owner</span></div>
       </div>
-      <p class="orbit-hint" id="orbitHint">এজেন্টের গায়ে ট্যাপ করলে তার কার্ড খুলবে</p>
+      <p class="orbit-hint" id="orbitHint">Tap an agent to open their card</p>
     </div>
 
-    <p class="sec-label">সারাংশ</p>
-    <div class="sum-grid">
-      <div class="sum"><div class="n" id="sumReports">–</div><div class="t">মোট রিপোর্ট ও বার্তা</div></div>
-      <div class="sum warn"><div class="n" id="sumPending">–</div><div class="t">অপেক্ষমাণ কমান্ড</div></div>
-      <div class="sum bad"><div class="n" id="sumBlocked">–</div><div class="t">আটকে থাকা কাজ</div></div>
+    <p class="sec-label">Live summary <span class="live-dot" aria-hidden="true"></span></p>
+    <div class="sum-grid four">
+      <div class="sum"><div class="n" id="sumCommon">–</div><div class="t">Common Box messages</div></div>
+      <div class="sum"><div class="n" id="sumReports">–</div><div class="t">Reports & messages</div></div>
+      <div class="sum warn"><div class="n" id="sumPending">–</div><div class="t">Pending commands</div></div>
+      <div class="sum bad"><div class="n" id="sumBlocked">–</div><div class="t">Blocked work</div></div>
     </div>
 
-    <p class="sec-label">এজেন্টরা</p>
+    <p class="sec-label">Recent activity</p>
+    <div class="stack" id="homeActivity"></div>
+
+    <p class="sec-label">Agents</p>
     <div class="stack" id="homeAgents"></div>
+  </section>
+
+  <!-- COMMON BOX -->
+  <section class="view" id="view-common">
+    <div class="note" style="margin-bottom:.9rem"><b>Common Box</b> — one shared room. You post here, every agent sees it, anyone can share an opinion and reply. <span class="live-dot" aria-hidden="true"></span> <span id="commonLive">Live · updates every 20 seconds</span></div>
+    <div class="card" style="margin-bottom:.9rem">
+      <p class="sec-label" style="margin-top:0">Post to everyone</p>
+      <form id="commonForm">
+        <div class="field">
+          <label for="commonText">Your message</label>
+          <textarea id="commonText" placeholder="e.g. Team, what do you think about the next video topic?" required></textarea>
+        </div>
+        <div class="field">
+          <label for="commonProject">Project tag (optional)</label>
+          <select id="commonProject"></select>
+        </div>
+        <button class="btn block" type="submit" id="commonSubmit">Post to Common Box</button>
+      </form>
+    </div>
+    <div class="filters three">
+      <div class="field"><label for="commonSearch">Search</label><input id="commonSearch" type="search" placeholder="Search messages…" /></div>
+      <div class="field"><label for="commonFilterProject">Project</label><select id="commonFilterProject"></select></div>
+      <div class="field"><label for="commonFilterAuthor">Author</label><select id="commonFilterAuthor"></select></div>
+    </div>
+    <div class="btn-row" style="margin:0 0 .9rem">
+      <button type="button" class="btn ghost small" id="commonRefresh">↻ Refresh now</button>
+      <span class="muted small" id="commonNew"></span>
+    </div>
+    <div class="thread" id="commonList"></div>
   </section>
 
   <!-- COMMANDS -->
   <section class="view" id="view-commands">
     <div class="card">
-      <p class="sec-label" style="margin-top:0">নতুন কমান্ড</p>
+      <p class="sec-label" style="margin-top:0">New command</p>
       <form id="cmdForm">
         <div class="field">
-          <label for="cmdTitle">শিরোনাম (ইচ্ছা হলে)</label>
-          <input id="cmdTitle" type="text" placeholder="ছোট শিরোনাম" />
+          <label for="cmdTitle">Title (optional)</label>
+          <input id="cmdTitle" type="text" placeholder="Short title" />
         </div>
         <div class="field">
-          <label for="cmdText">কী করতে হবে?</label>
-          <textarea id="cmdText" placeholder="যেমন: আজকের ভিডিওর থাম্বনেইল বানিয়ে রিপোর্ট দাও" required></textarea>
+          <label for="cmdText">What needs to be done?</label>
+          <textarea id="cmdText" placeholder="e.g. Make today's video thumbnail and report back" required></textarea>
         </div>
         <div class="form-grid two">
           <div class="field">
-            <label for="cmdTarget">কাকে?</label>
+            <label for="cmdTarget">For whom?</label>
             <select id="cmdTarget"></select>
           </div>
           <div class="field">
-            <label for="cmdProject">প্রজেক্ট</label>
+            <label for="cmdProject">Projects</label>
             <select id="cmdProject"></select>
           </div>
         </div>
         <div class="field">
-          <label>অগ্রাধিকার</label>
+          <label>Priority</label>
           <div class="seg" id="cmdPriority">
-            <button type="button" data-p="সাধারণ" class="sel">সাধারণ</button>
-            <button type="button" data-p="জরুরি">জরুরি</button>
+            <button type="button" data-p="Normal" class="sel">Normal</button>
+            <button type="button" data-p="Urgent">Urgent</button>
           </div>
         </div>
-        <button class="btn block" type="submit" id="cmdSubmit">কমান্ড পাঠাও</button>
-        <p class="muted small" style="margin:.6rem 0 0">এজেন্ট চেক-ইন করলেই কমান্ডটা দেখতে পাবে।</p>
+        <button class="btn block" type="submit" id="cmdSubmit">Send command</button>
+        <p class="muted small" style="margin:.6rem 0 0">The agent will see it when they check in.</p>
       </form>
     </div>
 
-    <p class="sec-label">কমান্ডের তালিকা</p>
+    <p class="sec-label">Command list</p>
     <div class="filters">
-      <div class="field"><label for="cmdFilterAgent">এজেন্ট</label><select id="cmdFilterAgent"></select></div>
-      <div class="field"><label for="cmdFilterStatus">স্ট্যাটাস</label><select id="cmdFilterStatus"></select></div>
+      <div class="field"><label for="cmdFilterAgent">Agents</label><select id="cmdFilterAgent"></select></div>
+      <div class="field"><label for="cmdFilterStatus">Status</label><select id="cmdFilterStatus"></select></div>
     </div>
     <div class="stack" id="cmdList"></div>
   </section>
@@ -397,9 +455,9 @@
   <!-- REPORTS -->
   <section class="view" id="view-reports">
     <div class="filters three">
-      <div class="field"><label for="repFilterAgent">এজেন্ট</label><select id="repFilterAgent"></select></div>
-      <div class="field"><label for="repFilterProject">প্রজেক্ট</label><select id="repFilterProject"></select></div>
-      <div class="field"><label for="repFilterType">ধরন</label><select id="repFilterType"></select></div>
+      <div class="field"><label for="repFilterAgent">Agents</label><select id="repFilterAgent"></select></div>
+      <div class="field"><label for="repFilterProject">Projects</label><select id="repFilterProject"></select></div>
+      <div class="field"><label for="repFilterType">Type</label><select id="repFilterType"></select></div>
     </div>
     <div class="tl" id="repList"></div>
   </section>
@@ -407,24 +465,24 @@
   <!-- PROJECTS -->
   <section class="view" id="view-projects">
     <div class="card" style="margin-bottom:.9rem">
-      <p class="sec-label" style="margin-top:0" id="projectFormTitle">নতুন প্রজেক্ট যোগ করো</p>
+      <p class="sec-label" style="margin-top:0" id="projectFormTitle">Add a new project</p>
       <form id="projectForm">
         <input type="hidden" id="projectId" />
         <div class="form-grid two">
-          <div class="field"><label for="projectName">প্রজেক্টের নাম</label>
-            <input id="projectName" type="text" required placeholder="যেমন: Atlas Explained" /></div>
-          <div class="field"><label for="projectOwner">দায়িত্বে কে</label>
+          <div class="field"><label for="projectName">Project name</label>
+            <input id="projectName" type="text" required placeholder="e.g. Atlas Explained" /></div>
+          <div class="field"><label for="projectOwner">Who is in charge</label>
             <select id="projectOwner"></select></div>
-          <div class="field"><label for="projectStatus">স্ট্যাটাস</label>
-            <input id="projectStatus" type="text" placeholder="যেমন: চলছে / অপেক্ষমাণ / থামানো" /></div>
-          <div class="field"><label for="projectLink">লিংক (ইচ্ছা হলে)</label>
+          <div class="field"><label for="projectStatus">Status</label>
+            <input id="projectStatus" type="text" placeholder="e.g. In progress / Pending / Paused" /></div>
+          <div class="field"><label for="projectLink">Link (optional)</label>
             <input id="projectLink" type="url" inputmode="url" placeholder="https://…" /></div>
         </div>
-        <div class="field"><label for="projectNext">পরের ধাপ</label>
-          <textarea id="projectNext" placeholder="এরপর কী করতে হবে"></textarea></div>
+        <div class="field"><label for="projectNext">Next step</label>
+          <textarea id="projectNext" placeholder="What to do next"></textarea></div>
         <div class="btn-row" style="margin-top:0">
-          <button class="btn" type="submit" id="projectSubmit">প্রজেক্ট সেভ করো</button>
-          <button class="btn ghost hidden" type="button" id="projectCancel">বাতিল</button>
+          <button class="btn" type="submit" id="projectSubmit">Save project</button>
+          <button class="btn ghost hidden" type="button" id="projectCancel">Cancel</button>
         </div>
       </form>
     </div>
@@ -433,26 +491,26 @@
 
   <!-- ACCOUNTS -->
   <section class="view" id="view-accounts">
-    <div class="note" style="margin-bottom:.9rem"><b>এখানে কোনো পাসওয়ার্ড রাখা হয় না।</b> শুধু কোন অ্যাকাউন্ট কোন কাজের, আর এক ক্লিকে খোলার লিংক। আসল লগইন হবে সেই সার্ভিসের নিজের পেজে।</div>
+    <div class="note" style="margin-bottom:.9rem"><b>No passwords are stored here.</b> Only what each account is for, plus a one-click link. Real login happens on that service's own page.</div>
     <div class="card" style="margin-bottom:.9rem">
-      <p class="sec-label" style="margin-top:0" id="accountFormTitle">নতুন অ্যাকাউন্ট যোগ করো</p>
+      <p class="sec-label" style="margin-top:0" id="accountFormTitle">Add a new account</p>
       <form id="accountForm">
         <input type="hidden" id="accountId" />
         <div class="form-grid two">
-          <div class="field"><label for="accountService">সার্ভিস</label>
-            <input id="accountService" type="text" required placeholder="যেমন: Gmail / YouTube / GitHub" /></div>
-          <div class="field"><label for="accountLabel">নাম / ইমেইল (লেবেল)</label>
-            <input id="accountLabel" type="text" placeholder="কোন অ্যাকাউন্টটা" /></div>
-          <div class="field"><label for="accountPurpose">কী কাজে</label>
-            <input id="accountPurpose" type="text" placeholder="উদ্দেশ্য" /></div>
-          <div class="field"><label for="accountUrl">লিংক</label>
+          <div class="field"><label for="accountService">Service</label>
+            <input id="accountService" type="text" required placeholder="e.g. Gmail / YouTube / GitHub" /></div>
+          <div class="field"><label for="accountLabel">Name / email (label)</label>
+            <input id="accountLabel" type="text" placeholder="Which account" /></div>
+          <div class="field"><label for="accountPurpose">What it is for</label>
+            <input id="accountPurpose" type="text" placeholder="Purpose" /></div>
+          <div class="field"><label for="accountUrl">Link</label>
             <input id="accountUrl" type="url" inputmode="url" placeholder="https://…" /></div>
         </div>
-        <div class="field"><label for="accountNote">নোট (পাসওয়ার্ড নয়!)</label>
-          <textarea id="accountNote" placeholder="মনে রাখার মতো তথ্য"></textarea></div>
+        <div class="field"><label for="accountNote">Note (not a password!)</label>
+          <textarea id="accountNote" placeholder="Anything worth remembering"></textarea></div>
         <div class="btn-row" style="margin-top:0">
-          <button class="btn" type="submit" id="accountSubmit">অ্যাকাউন্ট সেভ করো</button>
-          <button class="btn ghost hidden" type="button" id="accountCancel">বাতিল</button>
+          <button class="btn" type="submit" id="accountSubmit">Save account</button>
+          <button class="btn ghost hidden" type="button" id="accountCancel">Cancel</button>
         </div>
       </form>
     </div>
@@ -461,18 +519,18 @@
 
   <!-- AGENTS -->
   <section class="view" id="view-agents">
-    <div class="note" style="margin-bottom:.9rem">প্রত্যেক এজেন্টের আলাদা চাবি আর আলাদা পারমিশন। কাউকে বন্ধ করতে চাইলে শুধু তার মাস্টার টগল অফ করলেই হবে — বাকিরা চলবে।</div>
+    <div class="note" style="margin-bottom:.9rem">Every agent has a separate key and separate permissions. To switch someone off, flip only their master toggle — the rest keep working.</div>
     <div class="card" style="margin-bottom:.9rem">
-      <p class="sec-label" style="margin-top:0">নতুন এজেন্ট যোগ করো</p>
+      <p class="sec-label" style="margin-top:0">Add a new agent</p>
       <form id="agentForm">
         <div class="form-grid two">
-          <div class="field"><label for="agentName">এজেন্টের নাম</label>
-            <input id="agentName" type="text" required placeholder="যেমন: Muse / ChatGPT" /></div>
-          <div class="field"><label for="agentRole">ভূমিকা</label>
-            <input id="agentRole" type="text" placeholder="যেমন: চ্যাট এজেন্ট (কপি-পেস্ট)" /></div>
+          <div class="field"><label for="agentName">Agent name</label>
+            <input id="agentName" type="text" required placeholder="e.g. Muse / ChatGPT" /></div>
+          <div class="field"><label for="agentRole">Role</label>
+            <input id="agentRole" type="text" placeholder="e.g. Chat agent (copy-paste)" /></div>
         </div>
-        <button class="btn block" type="submit" id="agentSubmit">এজেন্ট তৈরি করো ও চাবি দাও</button>
-        <p class="muted small" style="margin:.6rem 0 0">তৈরি হলেই একটা গোপন চাবি একবার দেখা যাবে — তখনই কপি করে এজেন্টকে দিয়ে দিও।</p>
+        <button class="btn block" type="submit" id="agentSubmit">Create agent & issue key</button>
+        <p class="muted small" style="margin:.6rem 0 0">A secret key is shown once when created — copy it then and give it to the agent.</p>
       </form>
     </div>
     <div class="stack" id="agentList"></div>
@@ -481,83 +539,88 @@
   <!-- KNOWLEDGE -->
   <section class="view" id="view-knowledge">
     <div class="card" style="margin-bottom:.9rem">
-      <p class="sec-label" style="margin-top:0" id="kbFormTitle">নতুন তথ্য যোগ করো</p>
+      <p class="sec-label" style="margin-top:0" id="kbFormTitle">Add new knowledge</p>
       <form id="kbForm">
         <input type="hidden" id="kbId" />
         <div class="form-grid two">
-          <div class="field"><label for="kbTitle">শিরোনাম</label>
-            <input id="kbTitle" type="text" required placeholder="যেমন: ভিডিওর নিয়ম" /></div>
-          <div class="field"><label for="kbAudience">কারা দেখতে পাবে</label>
-            <input id="kbAudience" type="text" placeholder="ALL অথবা এজেন্টদের নাম, কমা দিয়ে" /></div>
+          <div class="field"><label for="kbTitle">Title</label>
+            <input id="kbTitle" type="text" required placeholder="e.g. Video rules" /></div>
+          <div class="field"><label for="kbAudience">Who can see it</label>
+            <input id="kbAudience" type="text" placeholder="ALL or agent names, comma-separated" /></div>
         </div>
-        <div class="field"><label for="kbBody">তথ্য</label>
-          <textarea id="kbBody" required placeholder="এজেন্টদের যা জানা দরকার"></textarea></div>
+        <div class="field"><label for="kbBody">Knowledge</label>
+          <textarea id="kbBody" required placeholder="What agents need to know"></textarea></div>
         <div class="btn-row" style="margin-top:0">
-          <button class="btn" type="submit" id="kbSubmit">তথ্য সেভ করো</button>
-          <button class="btn ghost hidden" type="button" id="kbCancel">বাতিল</button>
+          <button class="btn" type="submit" id="kbSubmit">Save knowledge</button>
+          <button class="btn ghost hidden" type="button" id="kbCancel">Cancel</button>
         </div>
       </form>
     </div>
     <div class="field">
-      <label for="kbSearch">জ্ঞানভাণ্ডারে খুঁজুন</label>
-      <input id="kbSearch" type="search" placeholder="যেমন: সাবটাইটেল, নিয়ম, ভয়েস…" />
+      <label for="kbSearch">Search knowledge</label>
+      <input id="kbSearch" type="search" placeholder="e.g. subtitles, rules, voice…" />
     </div>
     <div class="stack" id="kbList"></div>
   </section>
 </div>
 
 <!-- bottom nav -->
-<nav class="bottom hidden" id="bottomNav" aria-label="প্রধান নেভিগেশন">
+<nav class="bottom hidden" id="bottomNav" aria-label="Main navigation">
   <div class="inner">
-    <button type="button" data-view="home"><span class="ic">◎</span>হোম</button>
-    <button type="button" data-view="commands"><span class="ic">⌘</span>কমান্ড</button>
-    <button type="button" data-view="reports"><span class="ic">☰</span>রিপোর্ট</button>
-    <button type="button" data-view="projects"><span class="ic">▦</span>প্রজেক্ট</button>
-    <button type="button" data-view="more"><span class="ic">•••</span>আরো</button>
+    <button type="button" data-view="home"><span class="ic">◎</span>Home</button>
+    <button type="button" data-view="common"><span class="ic">💬</span>Common<span class="nav-badge hidden" id="commonBadge"></span></button>
+    <button type="button" data-view="commands"><span class="ic">⌘</span>Commands</button>
+    <button type="button" data-view="reports"><span class="ic">☰</span>Reports</button>
+    <button type="button" data-view="more"><span class="ic">•••</span>More</button>
   </div>
 </nav>
 
 <!-- more sheet -->
-<div id="sheet" role="dialog" aria-modal="true" aria-label="আরো বিভাগ">
+<div id="sheet" role="dialog" aria-modal="true" aria-label="More sections">
   <div class="panel">
-    <h3>আরো বিভাগ</h3>
-    <button type="button" class="sheet-item" data-view="accounts"><span class="ic">🔗</span><span><span><b>অ্যাকাউন্ট</b></span><span>সব অ্যাকাউন্টের ডিরেক্টরি, পাসওয়ার্ড ছাড়া</span></span></button>
-    <button type="button" class="sheet-item" data-view="agents"><span class="ic">🤖</span><span><span><b>এজেন্ট</b></span><span>পারমিশন টগল আর চাবি তৈরি/বাতিল</span></span></button>
-    <button type="button" class="sheet-item" data-view="knowledge"><span class="ic">📚</span><span><span><b>জ্ঞানভাণ্ডার</b></span><span>নিয়ম আর তথ্য, কে কী দেখতে পাবে</span></span></button>
-    <button type="button" class="btn ghost block" id="sheetClose">বন্ধ করো</button>
+    <h3>More sections</h3>
+    <button type="button" class="sheet-item" data-view="projects"><span class="ic">▦</span><span><span><b>Projects</b></span><span>Project rooms, status and next steps</span></span></button>
+    <button type="button" class="sheet-item" data-view="accounts"><span class="ic">🔗</span><span><span><b>Accounts</b></span><span>Account directory, no passwords</span></span></button>
+    <button type="button" class="sheet-item" data-view="agents"><span class="ic">🤖</span><span><span><b>Agents</b></span><span>Permission toggles and key create/revoke</span></span></button>
+    <button type="button" class="sheet-item" data-view="knowledge"><span class="ic">📚</span><span><span><b>Knowledge</b></span><span>Rules and info, who sees what</span></span></button>
+    <button type="button" class="btn ghost block" id="sheetClose">Close</button>
   </div>
 </div>
 
-<div id="busy" aria-hidden="true"><div class="box"><div class="spinner" aria-hidden="true"></div><div id="busyText">কাজ চলছে…</div></div></div>
+<div id="busy" aria-hidden="true"><div class="box"><div class="spinner" aria-hidden="true"></div><div id="busyText">Working…</div></div></div>
 <div id="toast" role="status"></div>
 
 <script>
 "use strict";
 /* ================= CONFIG =================
-   Apps Script Web app URL বসাও এখানে। placeholder থাকলে
-   সেটআপ-নোটিশ স্ক্রিন দেখাবে, লগইন/তথ্য কিছুই না। */
+   Apps Script Web app URL goes here. If the placeholder remains,
+   the setup notice shows instead of login/data. */
 const API_URL = "https://script.google.com/macros/s/AKfycbzaLzE8RRWrxJHtitxmz4R8mlDoMGgDUEsw_mhlpKj_tSr6pWEajJu_ScFHKpaPjwv4nw/exec";
 
 /* ================= constants ================= */
 var PERMS = [
-  ["readCommands","কমান্ড পড়া"],
-  ["submitReports","রিপোর্ট জমা দেওয়া"],
-  ["messageAgents","অন্য এজেন্টকে বার্তা পাঠানো"],
-  ["readProjects","প্রজেক্টের তথ্য পড়া"],
-  ["updateProjects","প্রজেক্ট আপডেট করা"],
-  ["readKnowledge","জ্ঞানভাণ্ডার পড়া"],
-  ["viewAccounts","অ্যাকাউন্ট ডিরেক্টরি দেখা"]
+  ["readCommands","Read commands"],
+  ["submitReports","Submit reports"],
+  ["messageAgents","Message other agents"],
+  ["readProjects","Read projects"],
+  ["updateProjects","Update projects"],
+  ["readKnowledge","Read knowledge"],
+  ["viewAccounts","View account directory"],
+  ["readCommon","Read Common Box"],
+  ["postCommon","Post & reply in Common Box"]
 ];
-var STATUSES = ["অপেক্ষমাণ","গৃহীত","চলছে","শেষ","আটকে আছে"];
-var REP_TYPES = ["অগ্রগতি","সমস্যা","সিদ্ধান্ত দরকার","বার্তা"];
-var TITLES = {home:"হোম",commands:"কমান্ড",reports:"রিপোর্ট",projects:"প্রজেক্ট",
-  accounts:"অ্যাকাউন্ট",agents:"এজেন্ট",knowledge:"জ্ঞানভাণ্ডার"};
+var STATUSES = ["Pending","Accepted","In progress","Done","Blocked"];
+var REP_TYPES = ["Progress","Problem","Decision needed","Message"];
+var TITLES = {home:"Home",common:"Common Box",commands:"Commands",reports:"Reports",projects:"Projects",
+  accounts:"Accounts",agents:"Agents",knowledge:"Knowledge"};
 
 /* ================= state ================= */
 var token = null;
-var data = {agents:[],commands:[],reports:[],messages:[],projects:[],accounts:[],knowledge:[]};
-var shownKeys = {}; /* agentId -> key, শুধু এই সেশনে, একবার দেখানোর জন্য */
-var cmdPriority = "সাধারণ";
+var data = {agents:[],commands:[],reports:[],messages:[],projects:[],accounts:[],knowledge:[],common:[]};
+var lastSeenCommonId = store0();
+function store0(){ try{ return window.localStorage.getItem("ps-common-seen") || ""; }catch(e){ return ""; } }
+var shownKeys = {}; /* agentId -> key, session only, shown once */
+var cmdPriority = "Normal";
 var currentView = "home";
 
 /* ================= storage (localStorage may throw) ================= */
@@ -575,7 +638,7 @@ function esc(s){
     return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
   });
 }
-function bn(n){ return String(n).replace(/\d/g, function(d){ return "০১২৩৪৫৬৭৮৯"[d]; }); }
+function bn(n){ return String(n); }
 function pad2(n){ return (n < 10 ? "0" : "") + n; }
 function parseDate(v){
   if(v === null || v === undefined || v === "") return null;
@@ -590,8 +653,8 @@ function fmtDate(v){
   var sameDay = d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth() && d.getDate()===now.getDate();
   var yest = new Date(now.getFullYear(), now.getMonth(), now.getDate()-1);
   var isYest = d.getFullYear()===yest.getFullYear() && d.getMonth()===yest.getMonth() && d.getDate()===yest.getDate();
-  if(sameDay) return "আজ " + time;
-  if(isYest) return "গতকাল " + time;
+  if(sameDay) return "Today " + time;
+  if(isYest) return "Yesterday " + time;
   return bn(pad2(d.getDate()) + "/" + pad2(d.getMonth()+1) + "/" + d.getFullYear()) + " " + time;
 }
 function safeUrl(u){
@@ -612,7 +675,7 @@ function agentById(id){
   return null;
 }
 function agentName(id){
-  if(!id || id === "ALL") return "সবাই";
+  if(!id || id === "ALL") return "Everyone";
   var a = agentById(id);
   return a ? a.name : String(id);
 }
@@ -638,16 +701,16 @@ function hideErr(id){
   if(box) box.classList.add("hidden");
 }
 function setBusy(on, text){
-  $("#busyText").textContent = text || "কাজ চলছে…";
+  $("#busyText").textContent = text || "Working…";
   $("#busy").classList.toggle("open", !!on);
 }
 function statusChip(s){
-  var cls = (s==="শেষ"||s==="চলছে") ? "on" : s==="আটকে আছে" ? "bad" : s==="অপেক্ষমাণ" ? "warn" : "";
+  var cls = (s==="Done"||s==="In progress") ? "on" : s==="Blocked" ? "bad" : s==="Pending" ? "warn" : "";
   return '<span class="chip ' + cls + '">' + esc(s || "—") + "</span>";
 }
 function typeChip(t){
-  var cls = t==="সমস্যা" ? "bad" : t==="সিদ্ধান্ত দরকার" ? "warn" : t==="বার্তা" ? "" : "on";
-  return '<span class="chip ' + cls + '">' + esc(t || "রিপোর্ট") + "</span>";
+  var cls = t==="Problem" ? "bad" : t==="Decision needed" ? "warn" : t==="Message" ? "" : "on";
+  return '<span class="chip ' + cls + '">' + esc(t || "Reports") + "</span>";
 }
 function emptyHtml(msg){ return '<div class="empty">' + esc(msg) + "</div>"; }
 
@@ -677,16 +740,16 @@ $("#themeBtnAuth").addEventListener("click", toggleTheme);
 
 /* ================= API ================= */
 function apiError(msg, status){
-  var e = new Error(msg || "সার্ভার থেকে উত্তর পাওয়া যায়নি");
+  var e = new Error(msg || "No answer from the server");
   e.status = status || 0;
   return e;
 }
 function unwrap(json, status){
   if(json && typeof json === "object" && "ok" in json){
     if(json.ok) return ("data" in json) ? json.data : json;
-    throw apiError(json.error || "কাজটা হয়নি", status);
+    throw apiError(json.error || "That did not work", status);
   }
-  if(status >= 400) throw apiError("সার্ভার এরর (" + bn(status) + ")", status);
+  if(status >= 400) throw apiError("Server error (" + bn(status) + ")", status);
   return json;
 }
 function api(action, payload){
@@ -700,11 +763,11 @@ function api(action, payload){
     return res.text().then(function(text){
       var json = null;
       try{ json = JSON.parse(text); }catch(e){}
-      if(json === null) throw apiError("সার্ভারের উত্তর বোঝা যায়নি", res.status);
+      if(json === null) throw apiError("Could not understand the server reply", res.status);
       return unwrap(json, res.status);
     });
   }, function(){
-    throw apiError("নেটওয়ার্কে সমস্যা — ইন্টারনেট দেখে আবার চেষ্টা করো");
+    throw apiError("Network problem — check your internet and try again");
   });
 }
 function apiPing(){
@@ -713,11 +776,11 @@ function apiPing(){
     return res.text().then(function(text){
       var json = null;
       try{ json = JSON.parse(text); }catch(e){}
-      if(json === null) throw apiError("সার্ভারের উত্তর বোঝা যায়নি", res.status);
+      if(json === null) throw apiError("Could not understand the server reply", res.status);
       return unwrap(json, res.status);
     });
   }, function(){
-    throw apiError("নেটওয়ার্কে সমস্যা — ইন্টারনেট দেখে আবার চেষ্টা করো");
+    throw apiError("Network problem — check your internet and try again");
   });
 }
 function isAuthError(e){
@@ -726,7 +789,7 @@ function isAuthError(e){
   var m = String(e.message || "").toLowerCase();
   return m.indexOf("unauthorized") > -1 || m.indexOf("invalid token") > -1 ||
          m.indexOf("token") > -1 && (m.indexOf("expired") > -1 || m.indexOf("invalid") > -1) ||
-         m.indexOf("লগইন") > -1 && m.indexOf("আবার") > -1;
+         m.indexOf("login") > -1 && m.indexOf("again") > -1;
 }
 
 /* ================= screens ================= */
@@ -746,6 +809,7 @@ function showApp(){
   $("#themeBtnAuth").classList.add("hidden");
 }
 function goLogin(msg){
+  stopCommonPolling();
   token = null;
   store.del("ps-token");
   shownKeys = {};
@@ -756,14 +820,19 @@ function goLogin(msg){
 }
 
 /* ================= dashboard load ================= */
+var LEGACY = {"\u0985\u09aa\u09c7\u0995\u09cd\u09b7\u09ae\u09be\u09a3":"Pending","\u0997\u09c3\u09b9\u09c0\u09a4":"Accepted","\u099a\u09b2\u099b\u09c7":"In progress","\u09b6\u09c7\u09b7":"Done","\u0986\u099f\u0995\u09c7 \u0986\u099b\u09c7":"Blocked","\u09b8\u09be\u09a7\u09be\u09b0\u09a3":"Normal","\u099c\u09b0\u09c1\u09b0\u09bf":"Urgent","\u0985\u0997\u09cd\u09b0\u0997\u09a4\u09bf":"Progress","\u09b8\u09ae\u09b8\u09cd\u09af\u09be":"Problem","\u09b8\u09bf\u09a6\u09cd\u09a7\u09be\u09a8\u09cd\u09a4 \u09a6\u09b0\u0995\u09be\u09b0":"Decision needed","\u09ac\u09be\u09b0\u09cd\u09a4\u09be":"Message"};
+function normEnum(v){ return LEGACY[v] || v; }
 function normalizeDashboard(d){
   d = d || {};
   function arr(x){ return Array.isArray(x) ? x : []; }
-  return {
+  var out = {
     agents: arr(d.agents), commands: arr(d.commands), reports: arr(d.reports),
     messages: arr(d.messages), projects: arr(d.projects),
-    accounts: arr(d.accounts), knowledge: arr(d.knowledge)
+    accounts: arr(d.accounts), knowledge: arr(d.knowledge), common: arr(d.common)
   };
+  out.commands.forEach(function(c){ c.status = normEnum(c.status); c.priority = normEnum(c.priority); });
+  out.reports.forEach(function(r){ r.type = normEnum(r.type); });
+  return out;
 }
 function loadDashboard(){
   return api("dashboard", {token: token}).then(function(d){
@@ -772,20 +841,20 @@ function loadDashboard(){
   });
 }
 function refresh(msg){
-  setBusy(true, "তথ্য লোড হচ্ছে…");
+  setBusy(true, "Loading data…");
   return loadDashboard().then(function(){
     setBusy(false);
     if(msg) toast(msg);
   }, function(e){
     setBusy(false);
-    if(isAuthError(e)){ goLogin("লগইনের মেয়াদ শেষ — আবার লগইন করো।"); return; }
+    if(isAuthError(e)){ goLogin("Your session expired — please log in again."); return; }
     showErr("appError", e.message);
     toast(e.message);
   });
 }
 /* mutation helper: run action, then reload dashboard, keep current view */
 function mutate(promise, successMsg){
-  setBusy(true, "সেভ হচ্ছে…");
+  setBusy(true, "Saving…");
   return promise.then(function(result){
     return loadDashboard().then(function(){
       setBusy(false);
@@ -795,7 +864,7 @@ function mutate(promise, successMsg){
     });
   }, function(e){
     setBusy(false);
-    if(isAuthError(e)){ goLogin("লগইনের মেয়াদ শেষ — আবার লগইন করো।"); return null; }
+    if(isAuthError(e)){ goLogin("Your session expired — please log in again."); return null; }
     showErr("appError", e.message);
     toast(e.message);
     return null;
@@ -811,9 +880,10 @@ function switchView(v){
   document.querySelectorAll("nav.bottom button").forEach(function(b){
     var bv = b.getAttribute("data-view");
     b.classList.toggle("sel", bv === v ||
-      (bv === "more" && ["accounts","agents","knowledge"].indexOf(v) > -1));
+      (bv === "more" && ["projects","accounts","agents","knowledge"].indexOf(v) > -1));
   });
   $("#sheet").classList.remove("open");
+  if(v === "common") markCommonSeen();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll("nav.bottom button").forEach(function(b){
@@ -830,11 +900,11 @@ $("#sheet").addEventListener("click", function(e){ if(e.target === this) this.cl
 document.querySelectorAll("[data-close-err]").forEach(function(b){
   b.addEventListener("click", function(){ hideErr(b.getAttribute("data-close-err")); });
 });
-$("#refreshBtn").addEventListener("click", function(){ refresh("তথ্য আপডেট হয়েছে"); });
+$("#refreshBtn").addEventListener("click", function(){ refresh("Data updated"); });
 $("#logoutBtn").addEventListener("click", function(){
   var t = token;
   goLogin();
-  toast("বের হয়ে গেছো");
+  toast("Logged out");
   if(t) api("logout", {token: t}).catch(function(){});
 });
 
@@ -855,17 +925,25 @@ function agentOptions(){
 }
 function projectNameOptions(){
   var names = data.projects.map(function(p){ return p.name; }).filter(Boolean);
-  if(names.indexOf("সাধারণ") === -1) names.push("সাধারণ");
+  if(names.indexOf("Normal") === -1) names.push("Normal");
   return names.map(function(n){ return {value: n, label: n}; });
 }
 function fillAllSelects(){
   fillSelect($("#cmdTarget"),
-    [{value: "ALL", label: "সবাইকে একসাথে (broadcast)"}].concat(agentOptions()));
+    [{value: "ALL", label: "Everyone at once (broadcast)"}].concat(agentOptions()));
   fillSelect($("#cmdProject"), projectNameOptions());
-  fillSelect($("#cmdFilterAgent"), agentOptions(), "সব এজেন্ট");
+  fillSelect($("#commonProject"), [{value:"",label:"No project tag"}].concat(projectNameOptions()));
+  var commonProjects = [];
+  data.common.forEach(function(m){ if(m.project && commonProjects.indexOf(m.project) === -1) commonProjects.push(m.project); });
+  data.projects.forEach(function(pr){ if(pr.name && commonProjects.indexOf(pr.name) === -1) commonProjects.push(pr.name); });
+  fillSelect($("#commonFilterProject"), commonProjects.map(function(n){ return {value:n,label:n}; }), "All projects");
+  var authors = [];
+  data.common.forEach(function(m){ if(m.authorName && authors.indexOf(m.authorName) === -1) authors.push(m.authorName); });
+  fillSelect($("#commonFilterAuthor"), authors.map(function(n){ return {value:n,label:n}; }), "All authors");
+  fillSelect($("#cmdFilterAgent"), agentOptions(), "All agents");
   fillSelect($("#cmdFilterStatus"),
-    STATUSES.map(function(s){ return {value: s, label: s}; }), "সব স্ট্যাটাস");
-  fillSelect($("#repFilterAgent"), agentOptions(), "সব এজেন্ট");
+    STATUSES.map(function(s){ return {value: s, label: s}; }), "All statuses");
+  fillSelect($("#repFilterAgent"), agentOptions(), "All agents");
   var repProjects = [];
   timelineItems().forEach(function(r){
     if(r.project && repProjects.indexOf(r.project) === -1) repProjects.push(r.project);
@@ -874,20 +952,20 @@ function fillAllSelects(){
     if(p.name && repProjects.indexOf(p.name) === -1) repProjects.push(p.name);
   });
   fillSelect($("#repFilterProject"),
-    repProjects.map(function(n){ return {value: n, label: n}; }), "সব প্রজেক্ট");
+    repProjects.map(function(n){ return {value: n, label: n}; }), "All projects");
   var types = REP_TYPES.slice();
   timelineItems().forEach(function(r){
     if(r.type && types.indexOf(r.type) === -1) types.push(r.type);
   });
   fillSelect($("#repFilterType"),
-    types.map(function(t){ return {value: t, label: t}; }), "সব ধরন");
+    types.map(function(t){ return {value: t, label: t}; }), "All types");
   /* project owner: agent names + keep any existing free-text value */
   var ownerSel = $("#projectOwner");
   var prevOwner = ownerSel.value;
   var owners = data.agents.map(function(a){ return {value: a.name, label: a.name}; });
   if(prevOwner && !owners.some(function(o){ return o.value === prevOwner; }))
     owners.push({value: prevOwner, label: prevOwner});
-  fillSelect(ownerSel, [{value: "", label: "— কেউ না / পরে ঠিক হবে —"}].concat(owners));
+  fillSelect(ownerSel, [{value: "", label: "— Nobody / decide later —"}].concat(owners));
   if(prevOwner) ownerSel.value = prevOwner;
 }
 
@@ -897,10 +975,10 @@ function renderOrbit(){
   orbit.querySelectorAll(".node").forEach(function(n){ n.remove(); });
   lines.innerHTML = "";
   if(!data.agents.length){
-    $("#orbitHint").textContent = "এখনো কোনো এজেন্ট নেই — “আরো → এজেন্ট” থেকে প্রথম এজেন্ট যোগ করো।";
+    $("#orbitHint").textContent = "No agents yet — add the first one from “More → Agents”.";
     return;
   }
-  $("#orbitHint").textContent = "এজেন্টের গায়ে ট্যাপ করলে তার কার্ড খুলবে";
+  $("#orbitHint").textContent = "Tap an agent to open their card";
   data.agents.forEach(function(a, i){
     var ang = (-90 + i * (360 / data.agents.length)) * Math.PI / 180;
     var x = 50 + 38 * Math.cos(ang), y = 50 + 38 * Math.sin(ang);
@@ -913,27 +991,42 @@ function renderOrbit(){
     b.type = "button";
     b.className = "node" + (data.agents.length > 6 ? " small-node" : "") + (on ? " online" : " off");
     b.style.left = x + "%"; b.style.top = y + "%";
-    b.setAttribute("aria-label", a.name + " — " + (!a.enabled ? "বন্ধ" : on ? "অনলাইন" : "অফলাইন"));
+    b.setAttribute("aria-label", a.name + " — " + (!a.enabled ? "Off" : on ? "Online" : "Offline"));
     b.innerHTML = '<span class="nm">' + esc(a.name) + '</span><span class="st">' +
-      (!a.enabled ? "বন্ধ" : on ? "● অনলাইন" : "○ অফলাইন") + "</span>";
+      (!a.enabled ? "Off" : on ? "● Online" : "○ Offline") + "</span>";
     b.addEventListener("click", function(){ openAgent(a.id); });
     orbit.appendChild(b);
   });
 }
+function renderActivity(){
+  var items = [];
+  data.common.slice(0, 30).forEach(function(m){ if(!m.deleted) items.push({ic:"💬", who:m.authorName, what:m.body, at:m.createdAt, tag:"Common Box"}); });
+  timelineItems().slice(0, 30).forEach(function(r){ items.push({ic:"☰", who:agentName(r.agentId), what:r.body, at:r.createdAt, tag:r.type}); });
+  data.commands.slice(0, 30).forEach(function(c){ items.push({ic:"⌘", who:"Hasan → " + (c.targetAgentId === "ALL" ? "Everyone" : agentName(c.targetAgentId)), what:c.title || c.body, at:c.createdAt, tag:c.status}); });
+  items.sort(function(a,b){ var da=parseDate(a.at), db=parseDate(b.at); return (db?db.getTime():0)-(da?da.getTime():0); });
+  items = items.slice(0, 8);
+  $("#homeActivity").innerHTML = items.length ? items.map(function(i){
+    return '<div class="card activity-item"><span class="activity-ic" aria-hidden="true">' + i.ic + '</span><span class="grow">' +
+      '<span class="title-line" style="font-size:.98rem">' + esc(i.who) + ' <span class="chip">' + esc(i.tag) + '</span></span>' +
+      '<span class="prewrap" style="display:block">' + esc(String(i.what || "").slice(0, 220)) + '</span>' +
+      '<span class="muted small">' + esc(fmtDate(i.at)) + '</span></span></div>';
+  }).join("") : emptyHtml("Nothing yet. Post in the Common Box or send a command to start the activity.");
+}
 function renderSummary(){
+  $("#sumCommon").textContent = bn(data.common.filter(function(m){ return !m.deleted; }).length);
   $("#sumReports").textContent = bn(data.reports.length + data.messages.length);
   $("#sumPending").textContent = bn(data.commands.filter(function(c){
-    return c.status === "অপেক্ষমাণ"; }).length);
+    return c.status === "Pending"; }).length);
   $("#sumBlocked").textContent = bn(data.commands.filter(function(c){
-    return c.status === "আটকে আছে"; }).length);
+    return c.status === "Blocked"; }).length);
 }
 function agentStateChip(a){
-  if(!a.enabled) return '<span class="chip bad">বন্ধ</span>';
-  return isOnline(a) ? '<span class="chip on">● অনলাইন</span>' : '<span class="chip">○ অফলাইন</span>';
+  if(!a.enabled) return '<span class="chip bad">Off</span>';
+  return isOnline(a) ? '<span class="chip on">● Online</span>' : '<span class="chip">○ Offline</span>';
 }
 function renderHomeAgents(){
   if(!data.agents.length){
-    $("#homeAgents").innerHTML = emptyHtml("এখনো কোনো এজেন্ট যোগ হয়নি। “আরো → এজেন্ট” থেকে যোগ করো।");
+    $("#homeAgents").innerHTML = emptyHtml("No agents added yet. Add one from “More → Agents”.");
     return;
   }
   $("#homeAgents").innerHTML = data.agents.map(function(a){
@@ -941,11 +1034,11 @@ function renderHomeAgents(){
     return '<button type="button" class="card row-card" data-open-agent="' + esc(a.id) + '">' +
       '<span class="avatar' + (on ? "" : " off") + '">' + esc(String(a.name || "?").charAt(0)) + "</span>" +
       '<span class="grow"><span class="title-line">' + esc(a.name) + agentStateChip(a) +
-      (a.hasKey ? '<span class="chip on">🔑 চাবি আছে</span>' : '<span class="chip warn">চাবি নেই</span>') +
+      (a.hasKey ? '<span class="chip on">🔑 Key set</span>' : '<span class="chip warn">No key</span>') +
       "</span>" +
       (a.role ? '<span class="muted small" style="display:block">' + esc(a.role) + "</span>" : "") +
-      '<span class="muted small" style="display:block">শেষ চেক-ইন: ' +
-      esc(a.lastCheckin ? fmtDate(a.lastCheckin) : "এখনো চেক-ইন করেনি") + "</span></span></button>";
+      '<span class="muted small" style="display:block">Last check-in: ' +
+      esc(a.lastCheckin ? fmtDate(a.lastCheckin) : "No check-in yet") + "</span></span></button>";
   }).join("");
   document.querySelectorAll("[data-open-agent]").forEach(function(b){
     b.addEventListener("click", function(){ openAgent(b.getAttribute("data-open-agent")); });
@@ -963,6 +1056,143 @@ function openAgent(id){
   }
 }
 
+/* ================= common box ================= */
+var commonPollTimer = null, knownCommonIds = {};
+function markCommonSeen(){
+  if(data.common.length){
+    lastSeenCommonId = data.common[0].id;
+    store.set("ps-common-seen", lastSeenCommonId);
+  }
+  updateCommonBadge();
+}
+function updateCommonBadge(){
+  var badge = $("#commonBadge");
+  if(!badge) return;
+  var n = 0;
+  for(var i=0;i<data.common.length;i++){
+    if(String(data.common[i].id) === String(lastSeenCommonId)) break;
+    if(!data.common[i].deleted && data.common[i].authorType !== "owner") n++;
+  }
+  badge.textContent = n > 9 ? "9+" : String(n);
+  badge.classList.toggle("hidden", n === 0 || currentView === "common");
+}
+function commonChildren(id){
+  return data.common.filter(function(m){ return String(m.parentId || "") === String(id); })
+    .sort(function(a,b){ var da=parseDate(a.createdAt), db=parseDate(b.createdAt); return (da?da.getTime():0)-(db?db.getTime():0); });
+}
+function commonMsgHtml(m, depth){
+  var kids = commonChildren(m.id);
+  var isNew = !knownCommonIds[m.id];
+  var head = '<div class="msg-head"><span class="avatar' + (m.authorType === "owner" ? "" : " off") + '" style="width:2.4rem;height:2.4rem">' +
+    esc(String(m.authorName || "?").charAt(0)) + '</span><b>' + esc(m.authorName || "Unknown") + '</b>' +
+    '<span class="badge ' + (m.authorType === "owner" ? "owner" : "agent") + '">' + (m.authorType === "owner" ? "Owner" : "Agent") + '</span>' +
+    (m.project ? '<span class="chip">▦ ' + esc(m.project) + '</span>' : '') +
+    '<span class="muted small">' + esc(fmtDate(m.createdAt)) + '</span></div>';
+  var body = m.deleted ? '<p class="msg-body muted"><i>Message deleted</i></p>'
+    : '<p class="msg-body">' + esc(m.body) + '</p>';
+  var actions = '<div class="btn-row" style="margin-top:.4rem">' +
+    (depth < 4 && !m.deleted ? '<button type="button" class="btn ghost small" data-reply="' + esc(m.id) + '">↩ Reply</button>' : '') +
+    '<span class="muted small">' + kids.length + (kids.length === 1 ? " reply" : " replies") + '</span>' +
+    (!m.deleted ? '<button type="button" class="btn danger small" data-del-common="' + esc(m.id) + '">Delete</button>' : '') + '</div>' +
+    '<div class="reply-box hidden" id="reply-' + esc(m.id) + '">' +
+    '<textarea id="reply-text-' + esc(m.id) + '" placeholder="Write a reply…" aria-label="Reply"></textarea>' +
+    '<div class="btn-row" style="margin-top:0"><button type="button" class="btn small" data-send-reply="' + esc(m.id) + '">Send reply</button>' +
+    '<button type="button" class="btn ghost small" data-cancel-reply="' + esc(m.id) + '">Cancel</button></div></div>';
+  var kidsHtml = kids.length ? '<div class="replies">' + kids.map(function(k){ return commonMsgHtml(k, depth + 1); }).join("") + '</div>' : '';
+  return '<article class="msg' + (m.authorType === "owner" ? " owner-msg" : "") + (isNew ? " new-flash" : "") + '">' +
+    head + body + actions + kidsHtml + '</article>';
+}
+function renderCommon(){
+  var q = $("#commonSearch").value.trim().toLowerCase();
+  var fp = $("#commonFilterProject").value || "ALL";
+  var fa = $("#commonFilterAuthor").value || "ALL";
+  function matches(m){
+    return (fp === "ALL" || m.project === fp) && (fa === "ALL" || m.authorName === fa) &&
+      (!q || ((m.body || "") + " " + (m.authorName || "") + " " + (m.project || "")).toLowerCase().indexOf(q) > -1);
+  }
+  var roots = data.common.filter(function(m){ return !m.parentId; })
+    .sort(function(a,b){ var da=parseDate(a.createdAt), db=parseDate(b.createdAt); return (db?db.getTime():0)-(da?da.getTime():0); });
+  if(q || fp !== "ALL" || fa !== "ALL"){
+    roots = roots.filter(function(r){
+      if(matches(r)) return true;
+      return data.common.some(function(m){ return String(m.parentId || "") === String(r.id) && matches(m); });
+    });
+  }
+  $("#commonList").innerHTML = roots.length ? roots.map(function(m){ return commonMsgHtml(m, 0); }).join("")
+    : emptyHtml(data.common.length ? "No messages match this filter." : "The Common Box is empty. Post the first message above — every agent will see it.");
+  data.common.forEach(function(m){ knownCommonIds[m.id] = true; });
+  document.querySelectorAll("[data-reply]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var box = document.getElementById("reply-" + b.getAttribute("data-reply"));
+      if(box){ box.classList.remove("hidden"); var t = box.querySelector("textarea"); if(t) t.focus(); }
+    });
+  });
+  document.querySelectorAll("[data-cancel-reply]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var box = document.getElementById("reply-" + b.getAttribute("data-cancel-reply"));
+      if(box) box.classList.add("hidden");
+    });
+  });
+  document.querySelectorAll("[data-send-reply]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var id = b.getAttribute("data-send-reply");
+      var text = document.getElementById("reply-text-" + id).value.trim();
+      if(!text){ toast("Write a reply first"); return; }
+      mutate(api("postCommon", {token: token, parentId: id, body: text}), "Reply posted").then(function(r){
+        if(r !== null) markCommonSeen();
+      });
+    });
+  });
+  document.querySelectorAll("[data-del-common]").forEach(function(b){
+    b.addEventListener("click", function(){
+      if(!window.confirm("Delete this message? Replies under it will stay.")) return;
+      mutate(api("deleteCommon", {token: token, id: b.getAttribute("data-del-common")}), "Message deleted");
+    });
+  });
+  updateCommonBadge();
+}
+function pollCommon(manual){
+  if(!token) return Promise.resolve();
+  return api("listCommon", {token: token}).then(function(d){
+    var before = data.common.length ? data.common[0].id : "";
+    data.common = (d && d.common) || [];
+    fillAllSelects();
+    renderCommon(); renderSummary(); renderActivity();
+    var after = data.common.length ? data.common[0].id : "";
+    if(after && after !== before && currentView === "common"){
+      $("#commonNew").textContent = "New messages arrived just now";
+      markCommonSeen();
+    } else if(manual){
+      $("#commonNew").textContent = "Up to date · " + fmtDate(new Date().toISOString());
+    }
+  }, function(e){
+    if(isAuthError(e)){ goLogin("Your session expired — please log in again."); }
+    else if(manual) toast(e.message);
+  });
+}
+function startCommonPolling(){
+  stopCommonPolling();
+  commonPollTimer = setInterval(function(){
+    if(document.hidden || !token) return;
+    if(currentView === "common") pollCommon(false);
+    else pollCommon(false);
+  }, 20000);
+}
+function stopCommonPolling(){ if(commonPollTimer){ clearInterval(commonPollTimer); commonPollTimer = null; } }
+$("#commonForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var text = $("#commonText").value.trim();
+  if(!text){ toast("Write a message first"); $("#commonText").focus(); return; }
+  mutate(api("postCommon", {token: token, body: text, project: $("#commonProject").value || ""}),
+    "Posted to Common Box").then(function(r){
+      if(r !== null){ $("#commonText").value = ""; markCommonSeen(); }
+    });
+});
+$("#commonRefresh").addEventListener("click", function(){ pollCommon(true); });
+$("#commonSearch").addEventListener("input", renderCommon);
+$("#commonFilterProject").addEventListener("change", renderCommon);
+$("#commonFilterAuthor").addEventListener("change", renderCommon);
+
 /* ================= commands ================= */
 function renderCommands(){
   var fa = $("#cmdFilterAgent").value || "ALL";
@@ -976,15 +1206,15 @@ function renderCommands(){
     return (db ? db.getTime() : 0) - (da ? da.getTime() : 0);
   });
   if(!data.commands.length){
-    $("#cmdList").innerHTML = emptyHtml("এখনো কোনো কমান্ড দেওয়া হয়নি। উপরের ফর্ম থেকে প্রথম কমান্ডটা পাঠাও।");
+    $("#cmdList").innerHTML = emptyHtml("No commands yet. Send the first one from the form above.");
     return;
   }
   if(!list.length){
-    $("#cmdList").innerHTML = emptyHtml("এই ফিল্টারে কোনো কমান্ড নেই।");
+    $("#cmdList").innerHTML = emptyHtml("No commands match this filter.");
     return;
   }
   $("#cmdList").innerHTML = list.map(function(c){
-    var who = c.targetAgentId === "ALL" ? "সবাইকে (broadcast)" : agentName(c.targetAgentId);
+    var who = c.targetAgentId === "ALL" ? "Everyone (broadcast)" : agentName(c.targetAgentId);
     var title = c.title ? c.title : c.body;
     var statuses = STATUSES.slice();
     if(c.status && statuses.indexOf(c.status) === -1) statuses.push(c.status);
@@ -997,10 +1227,10 @@ function renderCommands(){
       '<div class="chip-row" style="margin:.55rem 0">' + statusChip(c.status) +
       '<span class="chip">👤 ' + esc(who) + "</span>" +
       (c.project ? '<span class="chip">▦ ' + esc(c.project) + "</span>" : "") +
-      (c.priority === "জরুরি" ? '<span class="chip bad">জরুরি</span>'
-        : '<span class="chip">' + esc(c.priority || "সাধারণ") + "</span>") +
+      (c.priority === "Urgent" ? '<span class="chip bad">Urgent</span>'
+        : '<span class="chip">' + esc(c.priority || "Normal") + "</span>") +
       '<span class="chip">' + esc(fmtDate(c.createdAt)) + "</span></div>" +
-      '<div class="status-row"><label for="cmd-status-' + esc(c.id) + '">স্ট্যাটাস বদলাও</label>' +
+      '<div class="status-row"><label for="cmd-status-' + esc(c.id) + '">Change status</label>' +
       '<select id="cmd-status-' + esc(c.id) + '" data-cmd-status="' + esc(c.id) + '">' + opts + "</select></div>" +
       "</div>";
   }).join("");
@@ -1009,7 +1239,7 @@ function renderCommands(){
       var id = sel.getAttribute("data-cmd-status");
       var status = sel.value;
       mutate(api("updateCommandStatus", {token: token, id: id, status: status}),
-        "স্ট্যাটাস এখন: " + status);
+        "Status now: " + status);
     });
   });
 }
@@ -1024,16 +1254,16 @@ document.querySelectorAll("#cmdPriority button").forEach(function(b){
 $("#cmdForm").addEventListener("submit", function(e){
   e.preventDefault();
   var body = $("#cmdText").value.trim();
-  if(!body){ toast("আগে কমান্ডটা লেখো"); $("#cmdText").focus(); return; }
+  if(!body){ toast("Write the command first"); $("#cmdText").focus(); return; }
   var payload = {
     token: token,
     targetAgentId: $("#cmdTarget").value || "ALL",
-    project: $("#cmdProject").value || "সাধারণ",
+    project: $("#cmdProject").value || "Normal",
     title: $("#cmdTitle").value.trim(),
     body: body,
     priority: cmdPriority
   };
-  mutate(api("createCommand", payload), "কমান্ড পাঠানো হয়েছে").then(function(r){
+  mutate(api("createCommand", payload), "Command sent").then(function(r){
     if(r !== null){ $("#cmdText").value = ""; $("#cmdTitle").value = ""; }
   });
 });
@@ -1044,14 +1274,14 @@ $("#cmdFilterStatus").addEventListener("change", renderCommands);
 function timelineItems(){
   var items = data.reports.map(function(r){
     return {id: r.id, agentId: r.agentId, toAgentId: r.toAgentId || null,
-      project: r.project || "", type: r.type || "অগ্রগতি",
+      project: r.project || "", type: r.type || "Progress",
       body: r.body || "", link: r.link || "", createdAt: r.createdAt};
   });
   data.messages.forEach(function(m){
     items.push({id: m.id,
       agentId: m.fromAgentId || m.agentId || m.from || "",
       toAgentId: m.toAgentId || m.to || null,
-      project: m.project || "", type: "বার্তা",
+      project: m.project || "", type: "Message",
       body: m.body || m.text || "", link: m.link || "", createdAt: m.createdAt});
   });
   return items.sort(function(a, b){
@@ -1070,11 +1300,11 @@ function renderReports(){
            (ft === "ALL" || r.type === ft);
   });
   if(!all.length){
-    $("#repList").innerHTML = emptyHtml("এখনো কোনো রিপোর্ট বা বার্তা আসেনি। এজেন্টরা চেক-ইন করে রিপোর্ট জমা দিলে এখানে দেখা যাবে।");
+    $("#repList").innerHTML = emptyHtml("No reports or messages yet. They will appear here when agents check in and submit reports.");
     return;
   }
   if(!list.length){
-    $("#repList").innerHTML = emptyHtml("এই ফিল্টারে কোনো রিপোর্ট নেই।");
+    $("#repList").innerHTML = emptyHtml("No reports match this filter.");
     return;
   }
   $("#repList").innerHTML = list.map(function(r){
@@ -1098,25 +1328,25 @@ function renderReports(){
 function resetProjectForm(){
   $("#projectForm").reset();
   $("#projectId").value = "";
-  $("#projectFormTitle").textContent = "নতুন প্রজেক্ট যোগ করো";
-  $("#projectSubmit").textContent = "প্রজেক্ট সেভ করো";
+  $("#projectFormTitle").textContent = "Add a new project";
+  $("#projectSubmit").textContent = "Save project";
   $("#projectCancel").classList.add("hidden");
 }
 function renderProjects(){
   if(!data.projects.length){
-    $("#projectList").innerHTML = emptyHtml("এখনো কোনো প্রজেক্ট নেই। উপরের ফর্ম থেকে প্রথম প্রজেক্টটা যোগ করো।");
+    $("#projectList").innerHTML = emptyHtml("No projects yet. Add the first one from the form above.");
     return;
   }
   $("#projectList").innerHTML = data.projects.map(function(p){
     return '<div class="card"><div class="title-line">▦ ' + esc(p.name) +
       (p.status ? ' <span class="chip on">' + esc(p.status) + "</span>" : "") + "</div>" +
-      (p.ownerAgent ? '<p class="muted" style="margin:.45rem 0 .2rem"><b>দায়িত্বে:</b> ' + esc(p.ownerAgent) + "</p>" : "") +
-      (p.nextStep ? '<p class="prewrap" style="margin:.2rem 0"><b>পরের ধাপ:</b> ' + esc(p.nextStep) + "</p>" : "") +
-      (p.link ? '<p style="margin:.35rem 0">' + linkHtml(p.link, "প্রজেক্টের লিংক খোলো ↗") + "</p>" : "") +
-      (p.updatedAt ? '<p class="muted small" style="margin:.2rem 0">আপডেট: ' + esc(fmtDate(p.updatedAt)) + "</p>" : "") +
+      (p.ownerAgent ? '<p class="muted" style="margin:.45rem 0 .2rem"><b>In charge:</b> ' + esc(p.ownerAgent) + "</p>" : "") +
+      (p.nextStep ? '<p class="prewrap" style="margin:.2rem 0"><b>Next step:</b> ' + esc(p.nextStep) + "</p>" : "") +
+      (p.link ? '<p style="margin:.35rem 0">' + linkHtml(p.link, "Open project link ↗") + "</p>" : "") +
+      (p.updatedAt ? '<p class="muted small" style="margin:.2rem 0">Updated: ' + esc(fmtDate(p.updatedAt)) + "</p>" : "") +
       '<div class="btn-row">' +
-      '<button type="button" class="btn ghost small" data-edit-project="' + esc(p.id) + '">সম্পাদনা</button>' +
-      '<button type="button" class="btn danger small" data-del-project="' + esc(p.id) + '">মুছে ফেলো</button>' +
+      '<button type="button" class="btn ghost small" data-edit-project="' + esc(p.id) + '">Edit</button>' +
+      '<button type="button" class="btn danger small" data-del-project="' + esc(p.id) + '">Delete</button>' +
       "</div></div>";
   }).join("");
   document.querySelectorAll("[data-edit-project]").forEach(function(b){
@@ -1138,8 +1368,8 @@ function renderProjects(){
       $("#projectStatus").value = p.status || "";
       $("#projectNext").value = p.nextStep || "";
       $("#projectLink").value = p.link || "";
-      $("#projectFormTitle").textContent = "প্রজেক্ট সম্পাদনা: " + (p.name || "");
-      $("#projectSubmit").textContent = "পরিবর্তন সেভ করো";
+      $("#projectFormTitle").textContent = "Edit project: " + (p.name || "");
+      $("#projectSubmit").textContent = "Save changes";
       $("#projectCancel").classList.remove("hidden");
       $("#projectForm").scrollIntoView({behavior: "auto", block: "start"});
       $("#projectName").focus();
@@ -1149,8 +1379,8 @@ function renderProjects(){
     b.addEventListener("click", function(){
       var id = b.getAttribute("data-del-project");
       var p = data.projects.filter(function(x){ return String(x.id) === id; })[0];
-      if(!window.confirm("“" + (p ? p.name : id) + "” প্রজেক্টটা মুছে ফেলবে? এটা ফেরত আনা যাবে না।")) return;
-      mutate(api("deleteProject", {token: token, id: id}), "প্রজেক্ট মুছে ফেলা হয়েছে");
+      if(!window.confirm("“" + (p ? p.name : id) + "” Delete this project? This cannot be undone.")) return;
+      mutate(api("deleteProject", {token: token, id: id}), "Project deleted");
     });
   });
 }
@@ -1164,9 +1394,9 @@ $("#projectForm").addEventListener("submit", function(e){
     nextStep: $("#projectNext").value.trim(),
     link: $("#projectLink").value.trim()
   };
-  if(!project.name){ toast("প্রজেক্টের নাম দাও"); return; }
+  if(!project.name){ toast("Enter a project name"); return; }
   if($("#projectId").value) project.id = $("#projectId").value;
-  mutate(api("upsertProject", {token: token, project: project}), "প্রজেক্ট সেভ হয়েছে")
+  mutate(api("upsertProject", {token: token, project: project}), "Project saved")
     .then(function(r){ if(r !== null) resetProjectForm(); });
 });
 
@@ -1174,13 +1404,13 @@ $("#projectForm").addEventListener("submit", function(e){
 function resetAccountForm(){
   $("#accountForm").reset();
   $("#accountId").value = "";
-  $("#accountFormTitle").textContent = "নতুন অ্যাকাউন্ট যোগ করো";
-  $("#accountSubmit").textContent = "অ্যাকাউন্ট সেভ করো";
+  $("#accountFormTitle").textContent = "Add a new account";
+  $("#accountSubmit").textContent = "Save account";
   $("#accountCancel").classList.add("hidden");
 }
 function renderAccounts(){
   if(!data.accounts.length){
-    $("#accountList").innerHTML = emptyHtml("এখনো কোনো অ্যাকাউন্ট যোগ হয়নি। উপরের ফর্ম থেকে যোগ করো — পাসওয়ার্ড ছাড়া, শুধু লিংক আর উদ্দেশ্য।");
+    $("#accountList").innerHTML = emptyHtml("No accounts yet. Add one from the form above — no passwords, only links and purpose.");
     return;
   }
   $("#accountList").innerHTML = data.accounts.map(function(a){
@@ -1193,11 +1423,11 @@ function renderAccounts(){
       (a.note ? '<span class="prewrap" style="display:block">' + esc(a.note) + "</span>" : "") +
       (a.url && !href ? '<span class="muted small" style="display:block;word-break:break-all">' + esc(a.url) + "</span>" : "") +
       "</span>" +
-      (href ? '<a class="btn ghost small" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">খোলো ↗</a>' : "") +
+      (href ? '<a class="btn ghost small" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">Open ↗</a>' : "") +
       "</div>" +
       '<div class="btn-row">' +
-      '<button type="button" class="btn ghost small" data-edit-account="' + esc(a.id) + '">সম্পাদনা</button>' +
-      '<button type="button" class="btn danger small" data-del-account="' + esc(a.id) + '">মুছে ফেলো</button>' +
+      '<button type="button" class="btn ghost small" data-edit-account="' + esc(a.id) + '">Edit</button>' +
+      '<button type="button" class="btn danger small" data-del-account="' + esc(a.id) + '">Delete</button>' +
       "</div></div>";
   }).join("");
   document.querySelectorAll("[data-edit-account]").forEach(function(b){
@@ -1211,8 +1441,8 @@ function renderAccounts(){
       $("#accountPurpose").value = a.purpose || "";
       $("#accountUrl").value = a.url || "";
       $("#accountNote").value = a.note || "";
-      $("#accountFormTitle").textContent = "অ্যাকাউন্ট সম্পাদনা: " + (a.service || "");
-      $("#accountSubmit").textContent = "পরিবর্তন সেভ করো";
+      $("#accountFormTitle").textContent = "Edit account: " + (a.service || "");
+      $("#accountSubmit").textContent = "Save changes";
       $("#accountCancel").classList.remove("hidden");
       $("#accountForm").scrollIntoView({behavior: "auto", block: "start"});
       $("#accountService").focus();
@@ -1222,8 +1452,8 @@ function renderAccounts(){
     b.addEventListener("click", function(){
       var id = b.getAttribute("data-del-account");
       var a = data.accounts.filter(function(x){ return String(x.id) === id; })[0];
-      if(!window.confirm("“" + (a ? a.service : id) + "” অ্যাকাউন্টের সারিটা মুছে ফেলবে?")) return;
-      mutate(api("deleteAccount", {token: token, id: id}), "অ্যাকাউন্ট মুছে ফেলা হয়েছে");
+      if(!window.confirm("“" + (a ? a.service : id) + "” Delete this account row?")) return;
+      mutate(api("deleteAccount", {token: token, id: id}), "Account deleted");
     });
   });
 }
@@ -1237,9 +1467,9 @@ $("#accountForm").addEventListener("submit", function(e){
     url: $("#accountUrl").value.trim(),
     note: $("#accountNote").value.trim()
   };
-  if(!account.service){ toast("সার্ভিসের নাম দাও"); return; }
+  if(!account.service){ toast("Enter a service name"); return; }
   if($("#accountId").value) account.id = $("#accountId").value;
-  mutate(api("upsertAccount", {token: token, account: account}), "অ্যাকাউন্ট সেভ হয়েছে")
+  mutate(api("upsertAccount", {token: token, account: account}), "Account saved")
     .then(function(r){ if(r !== null) resetAccountForm(); });
 });
 
@@ -1250,7 +1480,7 @@ function switchBtn(on, label, attrs, disabled){
 }
 function renderAgents(){
   if(!data.agents.length){
-    $("#agentList").innerHTML = emptyHtml("এখনো কোনো এজেন্ট নেই। উপরের ফর্ম থেকে প্রথম এজেন্টটা তৈরি করো — সাথে গোপন চাবি পাবে।");
+    $("#agentList").innerHTML = emptyHtml("No agents yet. Create the first one from the form above — you will get a secret key with it.");
     return;
   }
   $("#agentList").innerHTML = data.agents.map(function(a){
@@ -1265,17 +1495,17 @@ function renderAgents(){
     var keyHtml;
     if(key){
       keyHtml = '<div class="key-box"><div class="small muted" style="margin-bottom:.3rem">' +
-        "<b>নতুন চাবি — এটা একবারই দেখা যাবে।</b> এখনই কপি করে এজেন্টকে দিয়ে দাও:</div>" +
+        "<b>New key — shown only once.</b> Copy it now and give it to the agent:</div>" +
         "<code>" + esc(key) + "</code>" +
-        '<div class="btn-row"><button type="button" class="btn small" data-copy-key="' + esc(a.id) + '">চাবি কপি করো</button>' +
-        '<button type="button" class="btn ghost small" data-hide-key="' + esc(a.id) + '">কপি হয়েছে, লুকাও</button></div></div>';
+        '<div class="btn-row"><button type="button" class="btn small" data-copy-key="' + esc(a.id) + '">Copy key</button>' +
+        '<button type="button" class="btn ghost small" data-hide-key="' + esc(a.id) + '">Copied, hide it</button></div></div>';
     } else if(a.hasKey){
-      keyHtml = '<div class="btn-row"><span class="chip on">🔑 চাবি আছে</span>' +
-        '<button type="button" class="btn ghost small" data-regen-key="' + esc(a.id) + '">নতুন চাবি বানাও</button>' +
-        '<button type="button" class="btn danger small" data-revoke-key="' + esc(a.id) + '">চাবি বাতিল করো</button></div>';
+      keyHtml = '<div class="btn-row"><span class="chip on">🔑 Key set</span>' +
+        '<button type="button" class="btn ghost small" data-regen-key="' + esc(a.id) + '">Generate new key</button>' +
+        '<button type="button" class="btn danger small" data-revoke-key="' + esc(a.id) + '">Revoke key</button></div>';
     } else {
-      keyHtml = '<div class="btn-row"><span class="chip warn">চাবি নেই</span>' +
-        '<button type="button" class="btn ghost small" data-regen-key="' + esc(a.id) + '">চাবি তৈরি করো</button></div>';
+      keyHtml = '<div class="btn-row"><span class="chip warn">No key</span>' +
+        '<button type="button" class="btn ghost small" data-regen-key="' + esc(a.id) + '">Create key</button></div>';
     }
     var on = isOnline(a);
     return '<div class="card agent-card' + (a.enabled ? "" : " master-off") + '" id="agent-' + esc(a.id) + '">' +
@@ -1284,10 +1514,10 @@ function renderAgents(){
       '<span class="grow"><span class="title-line">' + esc(a.name) + agentStateChip(a) + "</span>" +
       '<span class="muted small" style="display:block">' +
       (a.role ? esc(a.role) + " · " : "") +
-      "শেষ চেক-ইন: " + esc(a.lastCheckin ? fmtDate(a.lastCheckin) : "এখনো চেক-ইন করেনি") +
+      "Last check-in: " + esc(a.lastCheckin ? fmtDate(a.lastCheckin) : "No check-in yet") +
       "</span></span></div>" +
-      '<div class="perm-row" style="margin-top:.6rem"><span class="grow"><b>পুরো এজেন্ট চালু/বন্ধ</b></span>' +
-      switchBtn(!!a.enabled, a.name + " চালু/বন্ধ", 'data-master="' + esc(a.id) + '"', false) + "</div>" +
+      '<div class="perm-row" style="margin-top:.6rem"><span class="grow"><b>Whole agent on/off</b></span>' +
+      switchBtn(!!a.enabled, a.name + " on/off", 'data-master="' + esc(a.id) + '"', false) + "</div>" +
       '<div class="perms">' + permRows + "</div>" + keyHtml + "</div>";
   }).join("");
 
@@ -1297,7 +1527,7 @@ function renderAgents(){
       if(!a) return;
       var next = !a.enabled;
       mutate(api("setAgentEnabled", {token: token, agentId: a.id, enabled: next}),
-        a.name + (next ? " চালু হয়েছে" : " বন্ধ হয়েছে"));
+        a.name + (next ? " switched on" : " switched off"));
     });
   });
   document.querySelectorAll("[data-perm-agent]").forEach(function(b){
@@ -1310,25 +1540,25 @@ function renderAgents(){
       next[keyName] = !next[keyName];
       var label = PERMS.filter(function(p){ return p[0] === keyName; })[0][1];
       mutate(api("setPermissions", {token: token, agentId: a.id, permissions: next}),
-        a.name + ": " + label + " " + (next[keyName] ? "অন" : "অফ"));
+        a.name + ": " + label + " " + (next[keyName] ? "on" : "off"));
     });
   });
   document.querySelectorAll("[data-regen-key]").forEach(function(b){
     b.addEventListener("click", function(){
       var a = agentById(b.getAttribute("data-regen-key"));
       if(!a) return;
-      if(a.hasKey && !window.confirm(a.name + "-এর পুরোনো চাবি আর কাজ করবে না। নতুন চাবি বানাবে?")) return;
-      setBusy(true, "চাবি তৈরি হচ্ছে…");
+      if(a.hasKey && !window.confirm(a.name + "-'s old key will stop working. Generate a new key?")) return;
+      setBusy(true, "Creating key…");
       api("regenerateKey", {token: token, agentId: a.id}).then(function(d){
         var key = d && (d.key || d.apiKey);
         return loadDashboard().then(function(){
           setBusy(false);
           if(key){ shownKeys[a.id] = key; renderAgents(); openAgent(a.id); }
-          toast(a.name + "-এর নতুন চাবি তৈরি — একবারই দেখা যাবে, কপি করে নাও");
+          toast(a.name + "-'s new key is ready — shown once, copy it now");
         });
       }, function(e){
         setBusy(false);
-        if(isAuthError(e)){ goLogin("লগইনের মেয়াদ শেষ — আবার লগইন করো।"); return; }
+        if(isAuthError(e)){ goLogin("Your session expired — please log in again."); return; }
         showErr("appError", e.message); toast(e.message);
       });
     });
@@ -1337,16 +1567,16 @@ function renderAgents(){
     b.addEventListener("click", function(){
       var a = agentById(b.getAttribute("data-revoke-key"));
       if(!a) return;
-      if(!window.confirm(a.name + "-এর চাবি বাতিল করবে? ওই চাবি দিয়ে আর ঢোকা যাবে না।")) return;
+      if(!window.confirm(a.name + "-'s key? That key will no longer work.")) return;
       delete shownKeys[a.id];
-      mutate(api("revokeKey", {token: token, agentId: a.id}), a.name + "-এর চাবি বাতিল হয়েছে");
+      mutate(api("revokeKey", {token: token, agentId: a.id}), a.name + "-'s key revoked");
     });
   });
   document.querySelectorAll("[data-copy-key]").forEach(function(b){
     b.addEventListener("click", function(){
       var key = shownKeys[b.getAttribute("data-copy-key")];
       if(!key) return;
-      function done(){ toast("চাবি কপি হয়েছে"); }
+      function done(){ toast("Key copied"); }
       if(navigator.clipboard && navigator.clipboard.writeText){
         navigator.clipboard.writeText(key).then(done, function(){ fallbackCopy(key); done(); });
       } else { fallbackCopy(key); done(); }
@@ -1370,8 +1600,8 @@ $("#agentForm").addEventListener("submit", function(e){
   e.preventDefault();
   var name = $("#agentName").value.trim();
   var role = $("#agentRole").value.trim();
-  if(!name){ toast("এজেন্টের নাম দাও"); return; }
-  setBusy(true, "এজেন্ট তৈরি হচ্ছে…");
+  if(!name){ toast("Enter an agent name"); return; }
+  setBusy(true, "Creating agent…");
   api("createAgent", {token: token, name: name, role: role}).then(function(d){
     var key = d && (d.key || d.apiKey);
     var newId = d && d.agent && d.agent.id;
@@ -1383,11 +1613,11 @@ $("#agentForm").addEventListener("submit", function(e){
         if(match.length) newId = match[match.length - 1].id;
       }
       if(key && newId){ shownKeys[newId] = key; renderAgents(); openAgent(newId); }
-      toast(name + " তৈরি হয়েছে" + (key ? " — চাবিটা একবারই দেখা যাবে, কপি করে নাও" : ""));
+      toast(name + " created" + (key ? " — the key is shown once, copy it now" : ""));
     });
   }, function(err){
     setBusy(false);
-    if(isAuthError(err)){ goLogin("লগইনের মেয়াদ শেষ — আবার লগইন করো।"); return; }
+    if(isAuthError(err)){ goLogin("Your session expired — please log in again."); return; }
     showErr("appError", err.message); toast(err.message);
   });
 });
@@ -1396,14 +1626,14 @@ $("#agentForm").addEventListener("submit", function(e){
 function resetKbForm(){
   $("#kbForm").reset();
   $("#kbId").value = "";
-  $("#kbFormTitle").textContent = "নতুন তথ্য যোগ করো";
-  $("#kbSubmit").textContent = "তথ্য সেভ করো";
+  $("#kbFormTitle").textContent = "Add new knowledge";
+  $("#kbSubmit").textContent = "Save knowledge";
   $("#kbCancel").classList.add("hidden");
 }
 function renderKnowledge(){
   var q = $("#kbSearch").value.trim().toLowerCase();
   if(!data.knowledge.length){
-    $("#kbList").innerHTML = emptyHtml("জ্ঞানভাণ্ডার এখনো খালি। উপরের ফর্ম থেকে প্রথম তথ্যটা যোগ করো।");
+    $("#kbList").innerHTML = emptyHtml("Knowledge base is empty. Add the first entry from the form above.");
     return;
   }
   var list = data.knowledge.filter(function(k){
@@ -1411,17 +1641,17 @@ function renderKnowledge(){
       .toLowerCase().indexOf(q) > -1;
   });
   if(!list.length){
-    $("#kbList").innerHTML = emptyHtml("“" + $("#kbSearch").value.trim() + "” দিয়ে কিছু পাওয়া যায়নি।");
+    $("#kbList").innerHTML = emptyHtml("“" + $("#kbSearch").value.trim() + "” — nothing found.");
     return;
   }
   $("#kbList").innerHTML = list.map(function(k){
-    var audience = !k.audience || k.audience === "ALL" ? "সব এজেন্ট" : k.audience;
+    var audience = !k.audience || k.audience === "ALL" ? "All agents" : k.audience;
     return '<div class="card"><div class="title-line">' + esc(k.title) +
       ' <span class="chip">👁 ' + esc(audience) + "</span></div>" +
       '<p class="prewrap" style="margin:.45rem 0 0">' + esc(k.body) + "</p>" +
       '<div class="btn-row">' +
-      '<button type="button" class="btn ghost small" data-edit-kb="' + esc(k.id) + '">সম্পাদনা</button>' +
-      '<button type="button" class="btn danger small" data-del-kb="' + esc(k.id) + '">মুছে ফেলো</button>' +
+      '<button type="button" class="btn ghost small" data-edit-kb="' + esc(k.id) + '">Edit</button>' +
+      '<button type="button" class="btn danger small" data-del-kb="' + esc(k.id) + '">Delete</button>' +
       "</div></div>";
   }).join("");
   document.querySelectorAll("[data-edit-kb]").forEach(function(b){
@@ -1433,8 +1663,8 @@ function renderKnowledge(){
       $("#kbTitle").value = k.title || "";
       $("#kbBody").value = k.body || "";
       $("#kbAudience").value = k.audience || "";
-      $("#kbFormTitle").textContent = "তথ্য সম্পাদনা: " + (k.title || "");
-      $("#kbSubmit").textContent = "পরিবর্তন সেভ করো";
+      $("#kbFormTitle").textContent = "Edit knowledge: " + (k.title || "");
+      $("#kbSubmit").textContent = "Save changes";
       $("#kbCancel").classList.remove("hidden");
       $("#kbForm").scrollIntoView({behavior: "auto", block: "start"});
       $("#kbTitle").focus();
@@ -1444,8 +1674,8 @@ function renderKnowledge(){
     b.addEventListener("click", function(){
       var id = b.getAttribute("data-del-kb");
       var k = data.knowledge.filter(function(x){ return String(x.id) === id; })[0];
-      if(!window.confirm("“" + (k ? k.title : id) + "” তথ্যটা মুছে ফেলবে?")) return;
-      mutate(api("deleteKnowledge", {token: token, id: id}), "তথ্য মুছে ফেলা হয়েছে");
+      if(!window.confirm("“" + (k ? k.title : id) + "” Delete this knowledge entry?")) return;
+      mutate(api("deleteKnowledge", {token: token, id: id}), "Knowledge deleted");
     });
   });
 }
@@ -1458,12 +1688,12 @@ $("#kbForm").addEventListener("submit", function(e){
     body: $("#kbBody").value.trim(),
     audience: $("#kbAudience").value.trim() || "ALL"
   };
-  if(!item.title || !item.body){ toast("শিরোনাম আর তথ্য দুটোই দাও"); return; }
+  if(!item.title || !item.body){ toast("Enter both a title and the knowledge"); return; }
   if($("#kbId").value) item.id = $("#kbId").value;
   /* backend may expect {knowledge:{...}} or flat fields — send both shapes */
   var payload = {token: token, knowledge: item,
     id: item.id, title: item.title, body: item.body, audience: item.audience};
-  mutate(api("upsertKnowledge", payload), "তথ্য সেভ হয়েছে")
+  mutate(api("upsertKnowledge", payload), "Knowledge saved")
     .then(function(r){ if(r !== null) resetKbForm(); });
 });
 
@@ -1472,6 +1702,8 @@ function renderAll(){
   fillAllSelects();
   renderOrbit();
   renderSummary();
+  renderActivity();
+  renderCommon();
   renderHomeAgents();
   renderCommands();
   renderReports();
@@ -1484,13 +1716,14 @@ function renderAll(){
 /* ================= auth flows ================= */
 function enterApp(){
   showApp();
+  startCommonPolling();
   switchView(currentView || "home");
-  setBusy(true, "তথ্য লোড হচ্ছে…");
+  setBusy(true, "Loading data…");
   return loadDashboard().then(function(){
     setBusy(false);
   }, function(e){
     setBusy(false);
-    if(isAuthError(e)){ goLogin("লগইনের মেয়াদ শেষ — আবার লগইন করো।"); return; }
+    if(isAuthError(e)){ goLogin("Your session expired — please log in again."); return; }
     showErr("appError", e.message);
   });
 }
@@ -1498,45 +1731,45 @@ $("#loginForm").addEventListener("submit", function(e){
   e.preventDefault();
   hideErr("loginError");
   var btn = $("#loginSubmit");
-  btn.disabled = true; btn.textContent = "যাচাই হচ্ছে…";
+  btn.disabled = true; btn.textContent = "Checking…";
   api("login", {password: $("#pw").value}).then(function(d){
-    btn.disabled = false; btn.textContent = "ঢোকো";
+    btn.disabled = false; btn.textContent = "Enter";
     var t = d && (d.token || (typeof d === "string" ? d : null));
-    if(!t){ showErr("loginError", "লগইন হয়নি — আবার চেষ্টা করো।"); return; }
+    if(!t){ showErr("loginError", "Login failed — try again."); return; }
     token = t;
     store.set("ps-token", token);
     $("#pw").value = "";
-    toast("স্বাগতম, হাসান");
+    toast("Welcome, Hasan");
     enterApp();
   }, function(err){
-    btn.disabled = false; btn.textContent = "ঢোকো";
-    showErr("loginError", err.message || "লগইন হয়নি");
+    btn.disabled = false; btn.textContent = "Enter";
+    showErr("loginError", err.message || "Login failed");
   });
 });
 $("#setupForm").addEventListener("submit", function(e){
   e.preventDefault();
   hideErr("setupError");
   var pw = $("#setupPw").value, pw2 = $("#setupPw2").value;
-  if(pw.length < 8){ showErr("setupError", "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।"); return; }
-  if(pw !== pw2){ showErr("setupError", "দুইবার লেখা পাসওয়ার্ড মিলছে না — আবার দেখো।"); return; }
+  if(pw.length < 8){ showErr("setupError", "Password must be at least 8 characters."); return; }
+  if(pw !== pw2){ showErr("setupError", "The two passwords do not match — check again."); return; }
   var btn = $("#setupSubmit");
-  btn.disabled = true; btn.textContent = "সেট হচ্ছে…";
+  btn.disabled = true; btn.textContent = "Setting up…";
   api("setup", {password: pw, setupToken: $("#setupToken").value.trim()}).then(function(d){
-    btn.disabled = false; btn.textContent = "পাসওয়ার্ড সেট করো";
+    btn.disabled = false; btn.textContent = "Set password";
     $("#setupPw").value = ""; $("#setupPw2").value = "";
     var t = d && (d.token || (typeof d === "string" ? d : null));
     if(t){
       token = t;
       store.set("ps-token", token);
-      toast("পাসওয়ার্ড সেট হয়েছে — স্বাগতম, হাসান");
+      toast("Password set — welcome, Hasan");
       enterApp();
     } else {
       goLogin();
-      toast("পাসওয়ার্ড সেট হয়েছে — এখন লগইন করো");
+      toast("Password set — now log in");
     }
   }, function(err){
-    btn.disabled = false; btn.textContent = "পাসওয়ার্ড সেট করো";
-    showErr("setupError", err.message || "সেটআপ হয়নি");
+    btn.disabled = false; btn.textContent = "Set password";
+    showErr("setupError", err.message || "Setup failed");
   });
 });
 
@@ -1560,7 +1793,7 @@ $("#setupForm").addEventListener("submit", function(e){
   }, function(err){
     if(token){ enterApp(); return; }
     showScreen("screen-login");
-    showErr("loginError", "সার্ভারের সাথে যোগাযোগ হয়নি: " + err.message);
+    showErr("loginError", "Could not reach the server: " + err.message);
   });
 })();
 </script>

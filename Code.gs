@@ -22,7 +22,7 @@
  * Errors are deliberately generic (no user/key enumeration).
  */
 
-var VERSION = '1.0.0';
+var VERSION = '1.1.0';
 var SETUP_TOKEN_HASH = 'd16c30b06e06a4c8dd07458d30666534fa6285a028832c30af148d4e8d0571c1';
 
 var PROP_SPREADSHEET_ID = 'SPREADSHEET_ID';
@@ -34,13 +34,26 @@ var HASH_ITERATIONS = 10000;
 var RATE_LIMIT_MAX_FAILS = 10;
 var RATE_LIMIT_WINDOW_SEC = 3600; // 1 hour
 
-var COMMAND_STATUSES = ['অপেক্ষমাণ', 'গৃহীত', 'চলছে', 'শেষ', 'আটকে আছে'];
-var COMMAND_PRIORITIES = ['সাধারণ', 'জরুরি'];
-var REPORT_TYPES = ['অগ্রগতি', 'সমস্যা', 'সিদ্ধান্ত দরকার', 'বার্তা'];
+var COMMAND_STATUSES = ['Pending', 'Accepted', 'In progress', 'Done', 'Blocked'];
+var COMMAND_PRIORITIES = ['Normal', 'Urgent'];
+var REPORT_TYPES = ['Progress', 'Problem', 'Decision needed', 'Message'];
 var PERMISSION_KEYS = [
   'readCommands', 'submitReports', 'messageAgents', 'readProjects',
-  'updateProjects', 'readKnowledge', 'viewAccounts'
+  'updateProjects', 'readKnowledge', 'viewAccounts', 'readCommon', 'postCommon'
 ];
+/* Legacy (v1.0 Bengali) enum values still accepted, normalized to English. */
+var LEGACY_ENUMS = {
+  'অপেক্ষমাণ': 'Pending', 'গৃহীত': 'Accepted', 'চলছে': 'In progress',
+  'শেষ': 'Done', 'আটকে আছে': 'Blocked',
+  'সাধারণ': 'Normal', 'জরুরি': 'Urgent',
+  'অগ্রগতি': 'Progress', 'সমস্যা': 'Problem',
+  'সিদ্ধান্ত দরকার': 'Decision needed', 'বার্তা': 'Message'
+};
+function normalizeEnum(value, allowed) {
+  var v = cleanText(value, 40);
+  if (LEGACY_ENUMS[v]) v = LEGACY_ENUMS[v];
+  return validEnum(v, allowed) ? v : '';
+}
 
 var SHEET_SCHEMAS = {
   Agents:    ['id', 'name', 'role', 'keyHash', 'keySalt', 'enabled', 'permissionsJSON', 'lastCheckin', 'createdAt'],
@@ -51,22 +64,23 @@ var SHEET_SCHEMAS = {
   Accounts:  ['id', 'service', 'label', 'purpose', 'url', 'note', 'updatedAt'],
   Knowledge: ['id', 'title', 'body', 'audience', 'updatedAt'],
   AuditLog:  ['time', 'actor', 'action', 'detail'],
-  Sessions:  ['tokenHash', 'role', 'agentId', 'expiry']
+  Sessions:  ['tokenHash', 'role', 'agentId', 'expiry'],
+  CommonBox: ['id', 'parentId', 'authorType', 'authorId', 'authorName', 'project', 'body', 'createdAt', 'deleted']
 };
 
-// Generic error strings (Bengali / English). Never reveal which part failed.
+// Generic error strings (English). Never reveal which part failed.
 var ERR = {
-  generic: 'ভুল তথ্য / Invalid request',
-  auth: 'ভুল পাসওয়ার্ড বা চাবি / Invalid credentials',
-  session: 'সেশন শেষ, আবার লগইন করুন / Session expired, log in again',
-  permission: 'অনুমতি নেই / Permission denied',
-  notFound: 'পাওয়া যায়নি / Not found',
-  rateLimit: 'অনেকবার ভুল চেষ্টা হয়েছে, পরে আবার চেষ্টা করুন / Too many failed attempts, try again later',
-  setupDone: 'সেটআপ আগেই হয়ে গেছে / Setup already completed',
-  setupNeeded: 'আগে সেটআপ করুন / Setup required first',
-  weakPassword: 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে / Password must be at least 8 characters',
-  wrongSetupCode: 'সেটআপ কোড ভুল / Wrong setup code',
-  busy: 'সার্ভার ব্যস্ত, আবার চেষ্টা করুন / Server busy, try again'
+  generic: 'Invalid request',
+  auth: 'Invalid credentials',
+  session: 'Session expired, log in again',
+  permission: 'Permission denied',
+  notFound: 'Not found',
+  rateLimit: 'Too many failed attempts, try again later',
+  setupDone: 'Setup already completed',
+  setupNeeded: 'Setup required first',
+  weakPassword: 'Password must be at least 8 characters',
+  wrongSetupCode: 'Wrong setup code',
+  busy: 'Server busy, try again'
 };
 
 /* ==================================================================
@@ -125,7 +139,9 @@ function defaultPermissions() {
     readProjects: true,
     updateProjects: false,
     readKnowledge: true,
-    viewAccounts: false
+    viewAccounts: false,
+    readCommon: true,
+    postCommon: true
   };
 }
 
@@ -396,6 +412,15 @@ function publicAccount(a) {
 function publicKnowledge(k) {
   return pick(k, ['id', 'title', 'body', 'audience', 'updatedAt']);
 }
+function publicCommon(m) {
+  var out = pick(m, ['id', 'parentId', 'authorType', 'authorId', 'authorName', 'project', 'body', 'createdAt']);
+  out.deleted = parseBool(m.deleted);
+  if (out.deleted) out.body = '';
+  return out;
+}
+function commonRows(ss) {
+  return sortDesc(getRows(ss, 'CommonBox'), 'createdAt').slice(0, 1000).map(publicCommon);
+}
 
 function sortDesc(rows, field) {
   return rows.slice().sort(function (a, b) {
@@ -470,11 +495,11 @@ function requirePerm(agent, perm) {
 function seedIfEmpty(ss) {
   if (getRows(ss, 'Agents').length === 0) {
     var seeds = [
-      { name: 'Muse', role: 'ব্রাউজার/API এজেন্ট', enabled: true },
-      { name: 'ChatGPT', role: 'চ্যাট এজেন্ট', enabled: true },
-      { name: 'Claude', role: 'চ্যাট এজেন্ট', enabled: true },
-      { name: 'Gemini', role: 'চ্যাট এজেন্ট', enabled: true },
-      { name: 'অন্য এজেন্ট', role: 'অন্য এজেন্ট', enabled: false }
+      { name: 'Muse', role: 'Browser/API agent', enabled: true },
+      { name: 'ChatGPT', role: 'Chat agent', enabled: true },
+      { name: 'Claude', role: 'Chat agent', enabled: true },
+      { name: 'Gemini', role: 'Chat agent', enabled: true },
+      { name: 'Other agent', role: 'Other agent', enabled: false }
     ];
     seeds.forEach(function (s) {
       appendRowObj(ss, 'Agents', {
@@ -486,10 +511,10 @@ function seedIfEmpty(ss) {
     });
   }
   if (getRows(ss, 'Projects').length === 0) {
-    ['ZeelapirPatch', 'Atlas Explained', 'ওয়েবসাইট', 'ইনকাম'].forEach(function (name) {
+    ['ZeelapirPatch', 'Atlas Explained', 'Websites', 'Income'].forEach(function (name) {
       appendRowObj(ss, 'Projects', {
-        id: Utilities.getUuid(), name: name, ownerAgent: 'অন্য এজেন্ট',
-        status: 'অন্য এজেন্ট দায়িত্বে', nextStep: '', link: '', updatedAt: nowIso()
+        id: Utilities.getUuid(), name: name, ownerAgent: 'Other agent',
+        status: 'Other agent in charge', nextStep: '', link: '', updatedAt: nowIso()
       });
     });
   }
@@ -520,7 +545,7 @@ function actionSetup(body) {
     OWNER_PW_HASH: hashSecret(password, salt),
     OWNER_PW_SALT: salt
   });
-  audit(ss, 'owner', 'setup', 'প্রথম সেটআপ সম্পন্ন');
+  audit(ss, 'owner', 'setup', 'First setup completed');
   return { setupDone: true, version: VERSION };
 }
 
@@ -596,7 +621,8 @@ function actionDashboard(ss, body) {
     messages: sortDesc(getRows(ss, 'Messages'), 'createdAt').slice(0, 500).map(publicMessage),
     projects: getRows(ss, 'Projects').map(publicProject),
     accounts: getRows(ss, 'Accounts').map(publicAccount),
-    knowledge: getRows(ss, 'Knowledge').map(publicKnowledge)
+    knowledge: getRows(ss, 'Knowledge').map(publicKnowledge),
+    common: commonRows(ss)
   };
 }
 
@@ -607,12 +633,12 @@ function actionCreateCommand(ss, body) {
   var title = cleanText(body.title, 200);
   var text = cleanText(body.body, 10000);
   if (!title && !text) throw new Error(ERR.generic);
-  var priority = cleanText(body.priority, 20) || 'সাধারণ';
-  if (!validEnum(priority, COMMAND_PRIORITIES)) throw new Error(ERR.generic);
+  var priority = normalizeEnum(body.priority || 'Normal', COMMAND_PRIORITIES);
+  if (!priority) throw new Error(ERR.generic);
   var cmd = {
     id: Utilities.getUuid(), targetAgentId: target,
     project: cleanText(body.project, 120), title: title, body: text,
-    priority: priority, status: 'অপেক্ষমাণ',
+    priority: priority, status: 'Pending',
     createdAt: nowIso(), updatedAt: nowIso(), createdBy: 'owner'
   };
   appendRowObj(ss, 'Commands', cmd);
@@ -623,8 +649,8 @@ function actionCreateCommand(ss, body) {
 function actionUpdateCommandStatus(ss, body) {
   requireOwner(ss, body);
   var id = cleanText(body.id, 64);
-  var status = cleanText(body.status, 20);
-  if (!validEnum(status, COMMAND_STATUSES)) throw new Error(ERR.generic);
+  var status = normalizeEnum(body.status, COMMAND_STATUSES);
+  if (!status) throw new Error(ERR.generic);
   if (!updateRowById(ss, 'Commands', id, { status: status, updatedAt: nowIso() })) {
     throw new Error(ERR.notFound);
   }
@@ -646,12 +672,12 @@ function actionCreateAgent(ss, body) {
   var existing = getRows(ss, 'Agents');
   for (var i = 0; i < existing.length; i++) {
     if (String(existing[i].name).toLowerCase() === name.toLowerCase()) {
-      throw new Error('এই নামে এজেন্ট আগেই আছে / Agent name already exists');
+      throw new Error('Agent name already exists');
     }
   }
   var id = Utilities.getUuid();
   appendRowObj(ss, 'Agents', {
-    id: id, name: name, role: cleanText(body.role, 120) || 'এজেন্ট',
+    id: id, name: name, role: cleanText(body.role, 120) || 'Agent',
     keyHash: '', keySalt: '', enabled: true,
     permissionsJSON: JSON.stringify(defaultPermissions()),
     lastCheckin: '', createdAt: nowIso()
@@ -802,7 +828,7 @@ function actionAgentCheckin(ss, body) {
   if (agent.permissions.readCommands) {
     commands = getRows(ss, 'Commands').filter(function (c) {
       var mine = String(c.targetAgentId) === String(agent.id) || String(c.targetAgentId) === 'ALL';
-      return mine && String(c.status) !== 'শেষ';
+      return mine && normalizeEnum(c.status, COMMAND_STATUSES) !== 'Done';
     }).map(publicCommand);
     commands.sort(function (a, b) { return a.createdAt.localeCompare(b.createdAt); });
   }
@@ -814,12 +840,16 @@ function actionAgentCheckin(ss, body) {
     }), 'createdAt').slice(0, 100).map(publicMessage);
   }
 
+  var common = [];
+  if (agent.permissions.readCommon) common = commonRows(ss).slice(0, 20);
+
   var fresh = findRowById(ss, 'Agents', agent.id);
   return {
     agent: publicAgent(fresh),
     permissions: agent.permissions,
     commands: commands,
     messages: messages,
+    common: common,
     serverTime: stamp,
     version: VERSION
   };
@@ -829,8 +859,8 @@ function actionAckCommand(ss, body) {
   var agent = requireAgent(ss, body);
   requirePerm(agent, 'readCommands');
   var id = cleanText(body.id, 64);
-  var status = cleanText(body.status, 20);
-  if (!validEnum(status, COMMAND_STATUSES)) throw new Error(ERR.generic);
+  var status = normalizeEnum(body.status, COMMAND_STATUSES);
+  if (!status) throw new Error(ERR.generic);
   var cmd = findRowById(ss, 'Commands', id);
   var mine = cmd && (String(cmd.targetAgentId) === String(agent.id) ||
                      String(cmd.targetAgentId) === 'ALL');
@@ -846,8 +876,8 @@ function actionAckCommand(ss, body) {
 function actionSubmitReport(ss, body) {
   var agent = requireAgent(ss, body);
   requirePerm(agent, 'submitReports');
-  var type = cleanText(body.type, 30) || 'অগ্রগতি';
-  if (!validEnum(type, REPORT_TYPES)) throw new Error(ERR.generic);
+  var type = normalizeEnum(body.type || 'Progress', REPORT_TYPES);
+  if (!type) throw new Error(ERR.generic);
   var text = cleanText(body.body, 10000);
   if (!text) throw new Error(ERR.generic);
   var link = cleanText(body.link, 500);
@@ -878,6 +908,57 @@ function actionSendMessage(ss, body) {
   appendRowObj(ss, 'Messages', msg);
   audit(ss, 'agent:' + agent.name, 'sendMessage', 'to=' + to);
   return { message: publicMessage(msg) };
+}
+
+/* ---- Common Box: shared discussion for owner + all agents ---- */
+function createCommon(ss, authorType, authorId, authorName, body) {
+  var text = cleanText(body.body, 5000);
+  if (!text) throw new Error(ERR.generic);
+  var parentId = cleanText(body.parentId, 64);
+  var project = cleanText(body.project, 120);
+  if (parentId) {
+    var parent = findRowById(ss, 'CommonBox', parentId);
+    if (!parent || parseBool(parent.deleted)) throw new Error(ERR.notFound);
+    if (!project) project = String(parent.project || '');
+  }
+  var msg = {
+    id: Utilities.getUuid(), parentId: parentId,
+    authorType: authorType, authorId: authorId, authorName: authorName,
+    project: project, body: text, createdAt: nowIso(), deleted: false
+  };
+  appendRowObj(ss, 'CommonBox', msg);
+  audit(ss, authorType === 'owner' ? 'owner' : 'agent:' + authorName,
+    parentId ? 'commonReply' : 'commonPost', 'id=' + msg.id + ' project=' + project);
+  return publicCommon(msg);
+}
+function actionOwnerListCommon(ss, body) {
+  requireOwner(ss, body);
+  return { common: commonRows(ss) };
+}
+function actionOwnerPostCommon(ss, body) {
+  requireOwner(ss, body);
+  return { message: createCommon(ss, 'owner', 'owner', 'Hasan', body) };
+}
+function actionOwnerDeleteCommon(ss, body) {
+  requireOwner(ss, body);
+  var id = cleanText(body.id, 64);
+  if (!findRowById(ss, 'CommonBox', id)) throw new Error(ERR.notFound);
+  updateRowById(ss, 'CommonBox', id, { deleted: true, body: '' });
+  audit(ss, 'owner', 'commonDelete', 'id=' + id);
+  return { id: id, deleted: true };
+}
+function actionAgentListCommon(ss, body) {
+  var agent = requireAgent(ss, body);
+  requirePerm(agent, 'readCommon');
+  var limit = parseInt(body.limit, 10);
+  if (isNaN(limit) || limit < 1) limit = 100;
+  if (limit > 500) limit = 500;
+  return { common: commonRows(ss).slice(0, limit) };
+}
+function actionAgentPostCommon(ss, body) {
+  var agent = requireAgent(ss, body);
+  requirePerm(agent, 'postCommon');
+  return { message: createCommon(ss, 'agent', String(agent.id), String(agent.name), body) };
 }
 
 function actionListProjects(ss, body) {
@@ -964,6 +1045,7 @@ function dispatch(body) {
   }
 
   var ss = requireSpreadsheet();
+  ensureAllSheets(ss); // migrate live DB (adds CommonBox tab) without re-setup
   switch (action) {
     // Owner (session token)
     case 'logout':              return actionLogout(ss, body);
@@ -986,6 +1068,9 @@ function dispatch(body) {
     case 'deleteKnowledge':
       requireOwner(ss, body); return ownerDelete(ss, 'Knowledge', body, 'deleteKnowledge');
     case 'listAudit':           return actionListAudit(ss, body);
+    case 'listCommon':          return body.token ? actionOwnerListCommon(ss, body) : actionAgentListCommon(ss, body);
+    case 'postCommon':          return body.token ? actionOwnerPostCommon(ss, body) : actionAgentPostCommon(ss, body);
+    case 'deleteCommon':        return actionOwnerDeleteCommon(ss, body);
     // Agent (secret key)
     case 'agentCheckin':        return actionAgentCheckin(ss, body);
     case 'ackCommand':          return actionAckCommand(ss, body);
@@ -1028,7 +1113,7 @@ function doPost(e) {
     // Only our own known error strings go out; anything else is generic.
     var known = false;
     for (var k in ERR) { if (ERR[k] === msg) known = true; }
-    if (msg.indexOf('নামে এজেন্ট') !== -1) known = true;
+    if (msg === 'Agent name already exists') known = true;
     return jsonOut({ ok: false, error: known ? msg : ERR.generic });
   } finally {
     lock.releaseLock();
